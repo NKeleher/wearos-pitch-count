@@ -86,6 +86,12 @@ data class Shown(
     val notice: String?,
     /** The corner just counted. */
     val lit: Pitch?,
+    /** Keep the screen on: on a dimmed one the first tap may only wake it, and a pitch be lost. */
+    val awake: Boolean,
+    /** For the watch face, "#12: 18 of 85", so a number and never a name. null with no game under way. */
+    val glance: String?,
+    /** When the game last changed, in ms. */
+    val changedAt: Long,
 )
 
 /**
@@ -111,6 +117,10 @@ class Mound(
     private var prompt: Prompt? = null
     private var notice: String? = null
     private var lit: Pitch? = null
+    private var awake = false
+    private var inFront = false
+    private var dim = false
+    private var muted = false
     private val timers = mutableMapOf<String, Job>()
     private var limited = game.atLimit() // at the limit when last drawn
 
@@ -224,6 +234,7 @@ class Mound(
             link.state == Link.State.WAITING && game.pitcher.limit == 0 -> "Not linked"
             link.state == Link.State.WAITING -> "Connecting"
             link.waiting > 0 -> "Sending"
+            muted -> "Vibration off"
             else -> "Up to date"
         }
 
@@ -259,6 +270,17 @@ class Mound(
         }
     }
 
+    private fun glance(): String? {
+        val pr = game.pitcher
+        return when {
+            !game.inProgress() -> null
+            pr.limit == 0 -> plural(game.play.count, "pitch", "pitches")
+            else -> "${pr.name.ifEmpty {
+                "Pitcher"
+            }}: ${game.headline()} of ${pr.limit}${if (pr.sport == Sport.SOFTBALL) " innings" else ""}"
+        }
+    }
+
     private fun look(): Shown {
         val p = game.play
         val pr = game.pitcher
@@ -290,6 +312,9 @@ class Mound(
             prompt = prompt,
             notice = notice,
             lit = lit,
+            awake = awake && !p.batting,
+            glance = glance(),
+            changedAt = game.changedAt,
         )
     }
 
@@ -325,6 +350,17 @@ class Mound(
     }
 
     // ── Actions ─────────────────────────────────────────────────────────────
+
+    private fun wake() {
+        awake = true
+        later("awake", AWAKE_MS) { awake = false }
+    }
+
+    /** The coach did something: they've felt the alarm, and may be about to count. */
+    private fun touched() {
+        haptics.acknowledge()
+        wake()
+    }
 
     /** Every change: clear any prompt, tell Dugout Relief, then show it. */
     private fun finish(ev: Event = Event.NONE) {
@@ -374,13 +410,13 @@ class Mound(
     /** Our half to theirs, or back. */
     private fun turn() {
         if (game.play.batting) game.takeField() else game.endFielding()
-        haptics.acknowledge()
+        touched()
         finish()
     }
 
     /** A corner. In play, then the same corner again while it says Out: an out. */
     fun corner(type: Pitch) {
-        haptics.acknowledge()
+        touched()
         if (game.play.batting || menu != null || (prompt != null && prompt != Prompt.OUT)) return
         lit = type
         later("lit", LIT_MS) { lit = null }
@@ -388,13 +424,13 @@ class Mound(
     }
 
     fun undo() {
-        haptics.acknowledge()
+        touched()
         if (!change()) takeBack(game.undo(), "Nothing to undo")
     }
 
     /** At bat, the next batter (1) or the one before (-1). No buzz: one would feel like a pitch counted. */
     fun step(by: Int) {
-        haptics.acknowledge()
+        touched()
         if (!game.play.batting || game.batters.isEmpty()) return
         game.step(by)
         link.changed()
@@ -407,7 +443,7 @@ class Mound(
 
     /** The prompt's button. */
     fun accept() {
-        haptics.acknowledge()
+        touched()
         when (prompt) {
             null -> return
             Prompt.OUT -> out()
@@ -446,7 +482,7 @@ class Mound(
 
     /** Out of the menu, or "not yet" to a prompt. */
     fun dismiss() {
-        haptics.acknowledge()
+        touched()
         if (menu == null) return ask(null)
         menu = null
         redraw()
@@ -455,7 +491,7 @@ class Mound(
     // ── The menu ────────────────────────────────────────────────────────────
 
     fun openMenu() {
-        haptics.acknowledge()
+        touched()
         val p = game.play
         val rows = mutableListOf<Row>()
 
@@ -526,7 +562,7 @@ class Mound(
 
     /** A line of the menu. */
     fun choose(row: Row) {
-        haptics.acknowledge()
+        touched()
         if (menu == null) return // two taps at once
         menu = null
         when (row.act) {
@@ -557,12 +593,14 @@ class Mound(
 
     /** The app is in front ([on]) or not. Sends go on either way. */
     fun front(on: Boolean) {
-        link.listen(on)
+        inFront = on
+        link.listen(on && !dim)
         timers["minute"]?.cancel()
         if (!on) {
             menu = null // the count, next time
             return redraw()
         }
+        wake()
         link.sendLatest()
         // "4m ago" gets older.
         timers["minute"] =
@@ -576,9 +614,31 @@ class Mound(
         if (stale && prompt == null) ask(Prompt.NEW_GAME) else redraw()
     }
 
+    /** The watch dimmed the screen, or woke it. Dimmed, [tick] asks for news instead. */
+    fun dimmed(on: Boolean) {
+        if (on == dim) return
+        dim = on
+        link.listen(inFront && !on)
+        if (on) menu = null else wake()
+        redraw()
+    }
+
+    /** About once a minute while dimmed. */
+    fun tick() {
+        if (dim) link.check()
+        redraw()
+    }
+
+    /** The watch's settings keep this from buzzing, or let it again. */
+    fun muted(on: Boolean) {
+        muted = on
+        redraw()
+    }
+
     /** The link heard something: say what Dugout Relief changed, once. */
     private fun refresh(news: News) {
         if (news == News.NONE) return redraw()
+        wake()
         val hit = game.atLimit() && !limited
         // A pitch on the phone is seen, not felt, unless it reaches the limit.
         if (news == News.BATTER) {
@@ -616,6 +676,9 @@ class Mound(
 
         /** How long a corner stays lit. */
         const val LIT_MS = 120L
+
+        /** A mound visit is shorter. */
+        const val AWAKE_MS = 3 * 60_000L
         private const val STALE_GAME_MS = 6 * 60 * 60 * 1000L // probably over
     }
 }

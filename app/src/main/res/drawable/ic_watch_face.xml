@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark, small and in one color, for the watch face and the notification. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="368"
+    android:viewportHeight="368">
+    <group
+        android:translateX="-72"
+        android:translateY="-72">
+        <path
+            android:fillColor="@android:color/white"
+            android:fillType="evenOdd"
+            android:pathData="M256,80 L432,256 L256,432 L80,256 Z M220,222 a36,36 0,1 1,72 0 a36,36 0,1 1,-72 0 Z M256,414 l57,-57 v-57 H199 v57 Z" />
+    </group>
+</vector>

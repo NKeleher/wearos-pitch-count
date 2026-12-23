@@ -18,6 +18,8 @@ wear-compose-material3 = { module = "androidx.wear.compose:compose-material3", v
 wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling", version.ref = "composeUi" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview", version.ref = "composeUi" }
+wear-ongoing = { module = "androidx.wear:wear-ongoing", version = "1.1.1" }
+core = { module = "androidx.core:core", version = "1.20.0" }
 wear-tooling-preview = { module = "androidx.wear:wear-tooling-preview", version = "1.0.0" }
 compose-foundation = { module = "androidx.compose.foundation:foundation", version.ref = "composeUi" }
 lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }

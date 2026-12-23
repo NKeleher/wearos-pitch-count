@@ -1,5 +1,7 @@
 package com.dugoutrelief.wear
 
+import android.Manifest
+import android.app.NotificationManager
 import android.os.VibratorManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -8,6 +10,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import com.dugoutrelief.core.Relay
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +21,7 @@ import org.robolectric.annotation.Config
 import java.io.IOException
 
 class OfflineApp : WatchApp() {
+    override val dims = false
     override val relay = Relay { _, _, _, _ -> throw IOException("offline") }
 }
 
@@ -57,6 +61,38 @@ class AppTest {
         tapStrike()
         compose.activityRule.scenario.recreate()
         compose.onNodeWithText("1").assertExists()
+    }
+
+    private val app = RuntimeEnvironment.getApplication() as OfflineApp
+    private val onWatchFace
+        get() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.map { shadowOf(it).contentText }
+
+    @Test
+    fun `the count is on the watch face until it's taken away`() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        tapStrike()
+        assertEquals(listOf("1 pitch"), onWatchFace)
+        app.watchFace.show(null, 0)
+        assertEquals(emptyList<String>(), onWatchFace)
+    }
+
+    @Test
+    fun `the watch face drops a game 6 hours after its last change, however often it's opened`() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val hour = 60 * 60 * 1000L
+        app.watchFace.show("#12: 18 of 85", System.currentTimeMillis() - 5 * hour)
+        val left = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single().timeoutAfter
+        assertTrue("$left", left in 1..hour)
+        app.watchFace.show("#12: 18 of 85", System.currentTimeMillis() - 6 * hour)
+        assertEquals(emptyList<String>(), onWatchFace)
+    }
+
+    @Test
+    fun `counting works when notifications are refused`() {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        tapStrike()
+        compose.onNodeWithText("1").assertExists()
+        assertEquals(emptyList<String>(), onWatchFace)
     }
 }
 

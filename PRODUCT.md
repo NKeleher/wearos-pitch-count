@@ -108,4 +108,5 @@ Later, maybe: a tile, a complication, and extra hardware buttons.
 - Status is never color alone: words, the ring, and a distinct buzz go with it.
 - Every corner and button has a label for TalkBack.
 - Targets are at least 48dp. Text follows the watch's text size.
-- Do Not Disturb is shown on screen, since it can mute the buzzes.
+- Do Not Disturb lets the buzzes through, except when it's set to total silence.
+  Then the status says `Vibration off`.

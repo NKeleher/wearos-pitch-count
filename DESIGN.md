@@ -1,7 +1,6 @@
 # Design: Dugout Relief for Wear OS
 
-Built, and settled in previews only: nothing here has been tried on a real
-watch. The dimmed screen is still the plan.
+Built, and tried on emulators: nothing here has been tried on a real watch.
 
 ## The idea
 
@@ -111,9 +110,20 @@ since `Take the field` covers the one on the Mound.
 
 ## Dimmed
 
-When the watch dims: the count, a thin ring outline, and the inning, in white on
-black. At least 85% of the screen stays black. No animation, and no corners,
-because a tap then only wakes the watch.
+When the watch dims: the count in outline, a thin arc, and the inning, in white
+on black. At least 85% of the screen stays black. No animation, and no corners,
+because a tap then only wakes the watch. It hears from the phone about once a
+minute.
+
+So that a pitch isn't lost to waking it, the screen stays on while fielding, for
+3 minutes after the last pitch or touch.
+
+## On the watch face
+
+While a game is on, the diamond mark sits on the watch face, one tap from the
+count. Its words are `#12: 18 of 85`: numbers, never names. It goes when the game
+does, or 6 hours after the last change. The app asks to send notifications once,
+the first time it's opened, and works the same without them.
 
 ## Haptics
 

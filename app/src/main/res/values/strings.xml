@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Dugout Relief</string>
+    <!-- In the watch's notification settings. -->
+    <string name="channel" translatable="false">Game under way</string>
 </resources>
