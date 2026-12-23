@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // The rules and the link: plain Kotlin, so their tests need no Android.
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 java {
@@ -18,5 +19,6 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.serialization.json)
     testImplementation(libs.junit)
 }
