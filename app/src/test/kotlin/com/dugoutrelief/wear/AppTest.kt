@@ -64,12 +64,25 @@ class AppTest {
         compose.onNodeWithText("1").assertExists()
     }
 
+    private fun back() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `Back answers a prompt with not yet, then closes the app`() {
+        repeat(9) { tapStrike() }
+        compose.onNodeWithText("Three outs").assertExists()
+        back()
+        compose.onNodeWithText("Three outs").assertDoesNotExist()
+        compose.onNodeWithText("9").assertExists()
+        assertFalse(compose.activity.isFinishing)
+        back()
+        assertTrue(compose.activity.isFinishing)
+    }
+
     @Test
     fun `Back closes the menu, then the app`() {
-        fun back() {
-            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-            compose.waitForIdle()
-        }
         compose.runOnUiThread { app.mound.openMenu() }
         compose.onNodeWithText("Menu").assertExists()
         back()
