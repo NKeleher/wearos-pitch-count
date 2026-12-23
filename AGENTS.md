@@ -20,6 +20,9 @@ because the phone can't tell which one it's talking to. The screen need not.
 - Port, don't redesign: keep the JavaScript's function names and order, so the
   two files can be read side by side.
 - A rule changed there is changed here too, and the other way round.
+- `RecordedGamesTest` replays 300 random games recorded from Pebble's own `game.js`.
+  After a rule changes there, follow the note at the top of
+  `scripts/record-games.mjs`. Never edit the recording to make a test pass.
 - The relay refuses fields it doesn't know, so Dugout Relief must be live with a
   new one before any watch sends it.
 
@@ -28,6 +31,7 @@ because the phone can't tell which one it's talking to. The screen need not.
 | Path | What it holds |
 | --- | --- |
 | `core/` | The game's rules and the link. Plain Kotlin: never import `android.*` or `androidx.*`, so its tests run in seconds. |
+| `scripts/record-games.mjs` | Records the games `RecordedGamesTest` replays. Needs Node and a `pebble-pitch-count` checkout beside this one. |
 | `app/` | The screen, haptics, storage, and Android's lifecycle. No rules here. |
 | `.claude/skills/` | Google's Android skills. Don't edit them: update with `android skills add --agent=claude-code --project=. <name>`. |
 
