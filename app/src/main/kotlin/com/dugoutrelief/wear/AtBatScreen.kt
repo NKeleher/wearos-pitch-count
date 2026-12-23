@@ -61,7 +61,12 @@ fun BoxScope.AtBatScreen(
     val top = Modifier.align(Alignment.TopCenter)
     Line(listOf(atBat.name), unit * 76, 14.sp, colors.ink, top.offset(y = unit * 11), FontWeight.Bold)
     // A batter's number in Relief Green: not a count. Their spot, in gray, when they have none.
-    BigNumber(atBat.number, unit * 64, if (atBat.uniform) colors.go else colors.muted, top.offset(y = unit * 19))
+    BigNumber(
+        atBat.number,
+        unit * 64,
+        if (atBat.uniform) colors.go else colors.muted,
+        top.offset(y = unit * 19).opensMenu(actions.openMenu),
+    )
     Column(
         top.offset(y = unit * 83).height(unit * 48),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -69,7 +74,7 @@ fun BoxScope.AtBatScreen(
     ) {
         val notice = shown.notice
         if (notice != null) {
-            Line(listOf(notice), unit * 120, 15.sp, colors.go, weight = FontWeight.Bold)
+            Line(listOf(notice), unit * 120, 15.sp, colors.go, Modifier.clearAndSetSemantics {}, FontWeight.Bold)
         } else {
             Line(atBat.next.map(Sentence::first), unit * 116, 15.sp, colors.ink, weight = FontWeight.Bold)
             if (!shown.noSignal) Line(atBat.next.map(Sentence::second), unit * 130, 13.sp, colors.ink, weight = FontWeight.Bold)

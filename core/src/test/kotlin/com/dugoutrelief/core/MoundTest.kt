@@ -630,4 +630,23 @@ class MoundTest {
             advanceTimeBy(31_000)
             assertEquals("Up to date", shown.status)
         }
+
+    @Test
+    fun `Out and notices wait longer for a coach who needs it`() =
+        runTest {
+            mound = Mound(store, relay, backgroundScope, { 1 }, { it * 4 }) {}
+            mound.front(true)
+            taps(Pitch.IN_PLAY)
+            assertEquals(10_000L, shown.outMs)
+            advanceTimeBy(9_000)
+            assertEquals(Prompt.OUT, shown.prompt)
+            advanceTimeBy(1_000)
+            assertNull(shown.prompt)
+            repeat(2) { mound.undo() }
+            assertEquals("Nothing to undo", shown.notice)
+            advanceTimeBy(7_900)
+            assertEquals("Nothing to undo", shown.notice)
+            advanceTimeBy(200)
+            assertNull(shown.notice)
+        }
 }

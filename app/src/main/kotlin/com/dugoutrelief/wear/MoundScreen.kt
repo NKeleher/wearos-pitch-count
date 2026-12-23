@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,12 +40,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -61,12 +66,12 @@ import androidx.wear.compose.foundation.basicCurvedText
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SwipeToDismissBox
 import androidx.wear.compose.material3.Text
-import com.dugoutrelief.core.Mound
 import com.dugoutrelief.core.Pitch
 import com.dugoutrelief.core.Prompt
 import com.dugoutrelief.core.Sentence
 import com.dugoutrelief.core.Shown
 import com.dugoutrelief.core.Tone
+import kotlinx.coroutines.currentCoroutineContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -123,8 +128,7 @@ private fun Mound(
             } else {
                 Modifier.swipeUp(actions.openMenu).crown(actions.openMenu).taps { target ->
                     when {
-                        // At bat the button is over these two.
-                        target == Target.MENU -> if (counting) actions.openMenu()
+                        // At bat the button is over this one.
                         target == Target.UNDO -> if (counting) actions.undo()
                         counting -> actions.corner(target.pitch!!)
                         shown.atBat != null -> actions.step(if (target == Target.BALL || target == Target.FOUL) -1 else 1)
@@ -141,10 +145,11 @@ private fun Mound(
         } else {
             if (!shown.batting) Ring(shown)
             if (counting) Corners(shown, actions.corner)
-            Scoreboard(shown, unit)
+            Scoreboard(shown, unit, if (shown.cover == null) actions.openMenu else null)
             Below(shown, actions, unit)
         }
-        if (shown.cover == null) MenuHandle(counting, if (counting && !shown.atLimit) colors.muted else colors.background, actions.openMenu)
+        Announcer(shown, unit)
+        if (shown.cover == null) MenuHandle(if (counting && !shown.atLimit) colors.muted else colors.background)
     }
 }
 
@@ -284,6 +289,7 @@ private fun BoxScope.Corners(
 private fun BoxScope.Scoreboard(
     shown: Shown,
     unit: Dp,
+    openMenu: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
     Line(listOf(shown.name), unit * 76, 14.sp, colors.ink, Modifier.align(Alignment.TopCenter).offset(y = unit * 11), FontWeight.Bold)
@@ -313,8 +319,38 @@ private fun BoxScope.Scoreboard(
         } else {
             colors.ink
         }
-    BigNumber(shown.number, unit * 80, color, Modifier.align(Alignment.TopCenter).offset(y = unit * 33))
+    BigNumber(shown.number, unit * 80, color, Modifier.align(Alignment.TopCenter).offset(y = unit * 33).opensMenu(openMenu))
 }
+
+/** For TalkBack, which has no swipe up or crown to spare. A finger still counts here. */
+fun Modifier.opensMenu(openMenu: (() -> Unit)?) =
+    if (openMenu == null) {
+        this
+    } else {
+        semantics {
+            role = Role.Button
+            onClick("Menu") {
+                openMenu()
+                true
+            }
+        }
+    }
+
+/**
+ * Has TalkBack say each notice and prompt as it comes. They come and go in
+ * different places, and it only listens to a node that stays: this one. The
+ * words on the glass are hidden from it, so nothing is said twice.
+ */
+@Composable
+private fun BoxScope.Announcer(
+    shown: Shown,
+    unit: Dp,
+) = Box(
+    Modifier.align(Alignment.TopCenter).offset(y = unit * 112).size(unit * 110, unit * 21).semantics {
+        liveRegion = LiveRegionMode.Polite
+        text = AnnotatedString(shown.notice ?: shown.prompt?.title ?: "")
+    },
+)
 
 /** Sized by the screen, not the text setting: it's already as big as it can be. */
 @Composable
@@ -350,8 +386,8 @@ private fun BoxScope.Below(
 ) {
     val colors = MaterialTheme.colorScheme
     val cover = shown.cover
-    if (cover != null) return Ask(cover.title, cover.button, unit, actions.accept)
-    if (shown.batting) return Ask(shown.notice ?: "We're batting", "Take the field", unit, actions.takeField)
+    if (cover != null) return Ask(cover.title, true, cover.button, unit, actions.accept)
+    if (shown.batting) return Ask(shown.notice ?: "We're batting", shown.notice != null, "Take the field", unit, actions.takeField)
 
     // Two lines of what's next leave no room for the link's: trouble goes above
     // them, and "Up to date" goes without saying.
@@ -373,8 +409,16 @@ private fun BoxScope.Below(
     ) {
         Line(under, unit * 112, 12.sp, if (late || (two && shown.noSignal)) colors.warn else colors.muted)
         when {
-            shown.notice != null -> Line(listOf(shown.notice!!), unit * 110, 15.sp, colors.go, weight = FontWeight.Bold)
-            shown.prompt == Prompt.OUT -> OutCountdown(unit)
+            shown.notice != null ->
+                Line(
+                    listOf(shown.notice!!),
+                    unit * 110,
+                    15.sp,
+                    colors.go,
+                    Modifier.clearAndSetSemantics {},
+                    FontWeight.Bold,
+                )
+            shown.prompt == Prompt.OUT -> OutCountdown(unit, shown.outMs)
             else -> Next(shown, unit)
         }
         if (!two) {
@@ -424,12 +468,18 @@ private fun Next(
 
 /** Out? and the time left to say so. An empty bar is "not out". */
 @Composable
-private fun OutCountdown(unit: Dp) {
+private fun OutCountdown(
+    unit: Dp,
+    ms: Long,
+) {
     val colors = MaterialTheme.colorScheme
-    Line(listOf("Out?"), unit * 101, 15.sp, colors.ink, weight = FontWeight.Bold)
+    Line(listOf("Out?"), unit * 101, 15.sp, colors.ink, Modifier.clearAndSetSemantics {}, FontWeight.Bold)
     var left by remember { mutableFloatStateOf(1f) }
-    val shownLeft by animateFloatAsState(left, tween(Mound.OUT_MS.toInt(), easing = LinearEasing), label = "out")
-    LaunchedEffect(Unit) { left = 0f }
+    val shownLeft by animateFloatAsState(left, tween(ms.toInt(), easing = LinearEasing), label = "out")
+    LaunchedEffect(Unit) {
+        // With the watch's animations off it would jump to empty, which says "not out": leave it full.
+        if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor != 0f) left = 0f
+    }
     Canvas(Modifier.padding(vertical = 4.dp).size(unit * 60, 4.dp)) {
         drawRect(colors.track)
         drawRect(colors.go, size = Size(size.width * shownLeft, size.height))
@@ -440,17 +490,24 @@ private fun OutCountdown(unit: Dp) {
 @Composable
 private fun BoxScope.Ask(
     title: String,
+    announced: Boolean,
     button: String,
     unit: Dp,
     onClick: () -> Unit,
 ) {
     // Midway between the number and the button.
     Box(Modifier.align(Alignment.TopCenter).offset(y = unit * 112).height(unit * 21), contentAlignment = Alignment.Center) {
-        Line(listOf(title), unit * 130, 15.sp, MaterialTheme.colorScheme.ink, Modifier.wrapContentHeight(unbounded = true), FontWeight.Bold)
+        val said = if (announced) Modifier.clearAndSetSemantics {} else Modifier
+        Line(listOf(title), unit * 130, 15.sp, MaterialTheme.colorScheme.ink, said.wrapContentHeight(unbounded = true), FontWeight.Bold)
     }
     BottomButton(button, unit, onClick)
 }
 
+/**
+ * Not Material's EdgeButton: that one is narrower, and on a small watch "Take
+ * the field" would have to shrink from 17sp to about 11. This fills the glass
+ * from side to side.
+ */
 @Composable
 fun BottomButton(
     words: String,
@@ -472,38 +529,15 @@ fun BottomButton(
     }
 }
 
-/** Says there's more below: swipe up. In the field [taps] tells a tap on it; over a button it needs its own. */
+/** Says there's more below: swipe up. Only for the eye. */
 @Composable
-private fun BoxScope.MenuHandle(
-    inField: Boolean,
-    color: Color,
-    onClick: () -> Unit,
-) {
-    val tap =
-        if (inField) {
-            Modifier.semantics {
-                role = Role.Button
-                onClick {
-                    onClick()
-                    true
-                }
-            }
-        } else {
-            Modifier.clickable(role = Role.Button, onClick = onClick)
-        }
-    Canvas(
-        Modifier
-            .align(Alignment.BottomCenter)
-            .size(UNDO_WIDTH, HANDLE_HEIGHT)
-            .semantics { contentDescription = "Menu" }
-            .then(tap),
-    ) {
+private fun BoxScope.MenuHandle(color: Color) =
+    Canvas(Modifier.align(Alignment.BottomCenter).size(UNDO_WIDTH, HANDLE_HEIGHT)) {
         val tip = Offset(center.x, size.height - 8.dp.toPx())
         for (side in listOf(-1, 1)) {
             drawLine(color, tip, tip + Offset(side * 6.dp.toPx(), 3.5.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
         }
     }
-}
 
 /** One line: the first of [wordings] that fits. */
 @Composable

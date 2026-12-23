@@ -32,7 +32,6 @@ enum class Target(
     FOUL(Pitch.FOUL),
     IN_PLAY(Pitch.IN_PLAY),
     UNDO(null),
-    MENU(null),
 }
 
 // A tap counts when it is deliberate: held this long, and barely moved.
@@ -45,7 +44,7 @@ private val DEAD = 12.dp
 
 val UNDO_WIDTH = 72.dp
 
-/** The menu's handle, at the very edge. A tap there must never undo a pitch. */
+/** The arrow at the very edge that says to swipe up. A tap there does nothing: it must never undo a pitch. */
 val HANDLE_HEIGHT = 10.dp
 val UNDO_HEIGHT = 48.dp + HANDLE_HEIGHT
 
@@ -55,7 +54,7 @@ private val SWIPE = 40.dp
 private val TURN = 96.dp
 private const val TURN_GAP_MS = 400
 
-/** The quarter of the screen [at] is in, or Undo and the menu at the bottom edge. */
+/** The quarter of the screen [at] is in, or Undo above the bottom edge. */
 fun targetAt(
     at: Offset,
     screen: Size,
@@ -64,7 +63,7 @@ fun targetAt(
     val x = at.x - screen.width / 2
     val y = at.y - screen.height / 2
     return when {
-        abs(x) <= dp(UNDO_WIDTH) / 2 && at.y >= screen.height - dp(HANDLE_HEIGHT) -> Target.MENU
+        abs(x) <= dp(UNDO_WIDTH) / 2 && at.y >= screen.height - dp(HANDLE_HEIGHT) -> null
         abs(x) <= dp(UNDO_WIDTH) / 2 && at.y >= screen.height - dp(UNDO_HEIGHT) -> Target.UNDO
         Offset(x, y).getDistance() < dp(DEAD) -> null
         y < 0 -> if (x < 0) Target.BALL else Target.STRIKE

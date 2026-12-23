@@ -92,6 +92,8 @@ data class Shown(
     val glance: String?,
     /** When the game last changed, in ms. */
     val changedAt: Long,
+    /** How long Out? waits. */
+    val outMs: Long = Mound.OUT_MS,
 )
 
 /**
@@ -107,6 +109,8 @@ class Mound(
     relay: Relay,
     private val scope: CoroutineScope,
     private val now: () -> Long,
+    /** How long to leave up what takes itself away after this many ms: longer for a coach using TalkBack. */
+    private val patience: (Long) -> Long = { it },
     vibrate: (List<Long>) -> Unit,
 ) {
     private val game = Game(store, now)
@@ -115,6 +119,7 @@ class Mound(
 
     private var menu: Menu? = null
     private var prompt: Prompt? = null
+    private var outMs = OUT_MS
     private var notice: String? = null
     private var lit: Pitch? = null
     private var awake = false
@@ -315,6 +320,7 @@ class Mound(
             awake = awake && !p.batting,
             glance = glance(),
             changedAt = game.changedAt,
+            outMs = outMs,
         )
     }
 
@@ -339,13 +345,16 @@ class Mound(
         prompt = p
         timers["prompt"]?.cancel()
         // No answer to Out? in time: not an out.
-        if (p == Prompt.OUT) later("prompt", OUT_MS) { prompt = null }
+        if (p == Prompt.OUT) {
+            outMs = patience(OUT_MS)
+            later("prompt", outMs) { prompt = null }
+        }
         redraw()
     }
 
     private fun say(words: String) {
         notice = words
-        later("notice", 2000) { notice = null }
+        later("notice", patience(NOTICE_MS)) { notice = null }
         redraw()
     }
 
@@ -679,6 +688,8 @@ class Mound(
     companion object {
         /** How long Out? waits. */
         const val OUT_MS = 2500L
+
+        private const val NOTICE_MS = 2000L
 
         /** How long a corner stays lit. */
         const val LIT_MS = 120L
