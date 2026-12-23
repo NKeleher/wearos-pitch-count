@@ -252,6 +252,11 @@ class GameTest {
             restart()
             assertFalse(bad, game.inProgress())
         }
+        game.setPitcher("#12", 85, "21:1", Sport.BASEBALL)
+        game.pitch(Pitch.BALL)
+        store["game"] = store["game"]!!.replace("21:1", "not a band")
+        restart()
+        assertEquals(0 to "", game.play.count to game.pitcher.name)
         game.pitch(Pitch.BALL)
         restart()
         assertEquals(1, game.play.count)
