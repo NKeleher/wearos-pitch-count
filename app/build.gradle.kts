@@ -19,7 +19,24 @@ android {
         buildConfigField("String", "RELAY", "\"https://dugoutrelief.com/api/v1/watch/\"")
     }
 
+    // The upload key, from the environment: only the Release workflow has it.
+    val uploadKey = providers.environmentVariable("UPLOAD_KEYSTORE").orNull?.takeIf(String::isNotEmpty)
+    if (uploadKey != null) {
+        signingConfigs.create("upload") {
+            storeFile = file(uploadKey)
+            storePassword = providers.environmentVariable("UPLOAD_KEYSTORE_PASSWORD").get()
+            keyAlias = "upload"
+            keyPassword = storePassword
+        }
+    }
+
     buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("upload")
+        }
         debug {
             // Only a debug build can talk to a local Dugout Relief: `just run small http://10.0.2.2:8000`.
             providers.gradleProperty("relay").orNull?.let { buildConfigField("String", "RELAY", "\"$it/api/v1/watch/\"") }

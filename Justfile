@@ -43,6 +43,10 @@ check:
     ./gradlew ktlintCheck :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
     just shots
 
+# The app for Google Play: unsigned, unless UPLOAD_KEYSTORE and UPLOAD_KEYSTORE_PASSWORD are set
+bundle:
+    ./gradlew :app:bundleRelease
+
 # Start an emulator, headless: small (192dp) or large (227dp)
 emu size="small":
     #!/usr/bin/env bash

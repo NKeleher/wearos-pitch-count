@@ -104,4 +104,4 @@ the biggest text.
 4. Update the docs above if you changed what they say.
 
 Commit or push only when asked. Never publish to Google Play unless asked for
-that release.
+that release. [`RELEASING.md`](RELEASING.md) has the steps.
