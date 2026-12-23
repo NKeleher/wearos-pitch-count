@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
 import android.os.PowerManager
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.view.accessibility.AccessibilityManager
@@ -33,8 +34,9 @@ open class WatchApp : Application() {
     val mound by lazy {
         val vibrator = getSystemService(VibratorManager::class.java).defaultVibrator
         Mound(Prefs(this), relay, scope, System::currentTimeMillis, ::patience) { pattern ->
-            // Android's begin with a pause.
-            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0) + pattern, -1))
+            // Android's begin with a pause. Marked as an alarm: unmarked, it takes one
+            // short buzz for touch feedback, which coaches turn off.
+            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0) + pattern, -1), ALARM)
         }.also { mound ->
             scope.launch {
                 mound.shown
@@ -67,6 +69,7 @@ open class WatchApp : Application() {
     }
 
     private companion object {
+        val ALARM: VibrationAttributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)
         const val TALKBACK_MS = 10_000L
 
         // Only in case something hangs: each request gives up after 10 s, and a

@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
             val ambient = if (app.dims) rememberAmbientModeManager() else null
             CompositionLocalProvider(LocalAmbientModeManager provides ambient) {
                 val dimmed = ambient?.currentAmbientMode as? AmbientMode.Ambient
+                LaunchedEffect(shown.linked || shown.batting) { if (shown.linked || shown.batting) askOnce() }
                 LaunchedEffect(dimmed != null) { mound.dimmed(dimmed != null) }
                 ambient?.AmbientTickEffect { app.tick() }
                 Theme {
@@ -75,11 +76,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        askOnce()
     }
 
-    // On the first open, before there's a pitch to miss. Never again: the
-    // watch's settings have it.
+    // Once linked, or at the first change of sides without a link: there's a game
+    // by then, and no pitch to miss. Never again: the watch's settings have it.
     private fun askOnce() {
         val said = getPreferences(MODE_PRIVATE)
         if (said.getBoolean("asked", false)) return

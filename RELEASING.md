@@ -32,6 +32,8 @@ This one links to dugoutrelief.com, so use a team you don't mind testing with.
 | Count 5 pitches with no signal, close the app, then get signal back | They reach Dugout Relief within a few minutes, without opening the app |
 | Walk out of range for an inning, then back | Every pitch arrives |
 | Wait for the screen to dim, then tap a corner | The pitch counts. If it only wakes the watch, note how often that happens in a game. |
+| 20 pitches as fast as you can | The screen keeps up, and every one counts |
+| Double pinch a few times while holding a bat, a ball, and a clipboard | Nothing to pass: note if the watch takes a grip for a pinch. It decides whether a pinch may ever press `Take the field`. |
 | A 2-hour game | Note the battery before and after. Over 30 points is too much: shorten the minute the screen stays on. |
 
 ## 2. Once: the account and the key

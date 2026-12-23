@@ -79,6 +79,8 @@ data class Shown(
     val inning: String,
     val status: String,
     val noSignal: Boolean,
+    /** Dugout Relief has claimed the code. */
+    val linked: Boolean,
     val batting: Boolean,
     val atBat: AtBat?,
     val menu: Menu?,
@@ -310,6 +312,7 @@ class Mound(
             inning = "Inn ${game.inning()}",
             status = status(),
             noSignal = link.state == Link.State.OFFLINE,
+            linked = link.linked,
             batting = p.batting,
             atBat = atBat(),
             // Names may be turned off while the list is open.
