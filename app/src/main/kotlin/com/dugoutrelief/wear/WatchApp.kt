@@ -52,14 +52,10 @@ open class WatchApp : Application() {
         return if (settings.isTouchExplorationEnabled) max(asked, TALKBACK_MS) else asked
     }
 
-    private val awake by lazy {
-        getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dugout:tick")
-            .apply { setReferenceCounted(false) }
-    }
-
     /** Dimmed, the watch sleeps between ticks: hold it until this one has been heard and sent. */
     fun tick() {
+        // One each, so a tick that ends can't let go of another's.
+        val awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dugout:tick")
         awake.acquire(TICK_MS)
         scope.launch {
             try {
@@ -71,8 +67,11 @@ open class WatchApp : Application() {
     }
 
     private companion object {
-        const val TICK_MS = 10_000L
         const val TALKBACK_MS = 10_000L
+
+        // Only in case something hangs: each request gives up after 10 s, and a
+        // tick makes a few at most, one after another.
+        const val TICK_MS = 60_000L
     }
 }
 

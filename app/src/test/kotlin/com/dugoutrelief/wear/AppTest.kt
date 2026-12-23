@@ -2,6 +2,7 @@ package com.dugoutrelief.wear
 
 import android.Manifest
 import android.app.NotificationManager
+import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
 import android.os.Looper
@@ -13,27 +14,35 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import com.dugoutrelief.core.Relay
+import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowPowerManager
 import java.io.IOException
 import java.time.Duration
 
 class OfflineApp : WatchApp() {
     override val dims = false
     var online = false
+    var slowMs = 0L
+    val sent = mutableListOf<String>()
 
     /** The phone claims the code at once. */
     override val relay =
-        Relay { method, path, _, _ ->
+        Relay { method, path, _, body ->
             if (!online) throw IOException("offline")
+            delay(slowMs)
+            if (path.endsWith("/messages")) sent += body!!
             when {
                 path == "links" -> """{"id":"1","token":"t","code":"12345678"}"""
                 method == "GET" -> """{"latest":0,"paired":true}"""
@@ -108,14 +117,66 @@ class AppTest {
         assertTrue(compose.activity.isFinishing)
     }
 
-    @Test
-    fun `closed with pitches unsent, it sends them once there's a signal, and not if it's opened first`() {
-        val jobs = app.getSystemService(JobScheduler::class.java)
+    private fun link() {
         app.online = true
         compose.waitUntil(5000) {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4))
             app.mound.shown.value.status == "Up to date"
         }
+        app.sent.clear()
+    }
+
+    /** Linked, then one strike with no signal, then closed. */
+    private fun closeWithOneUnsent() {
+        link()
+        app.online = false
+        tapStrike()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+    }
+
+    /** Android runs the job: does it ask for another try? */
+    private fun runSendJob(): Boolean {
+        val service = Robolectric.buildService(SendJob::class.java).create().get()
+        assertTrue("still sending", service.onStartJob(Shadow.newInstanceOf(JobParameters::class.java)))
+        shadowOf(Looper.getMainLooper()).idle() // no time passes, so the app's own retry can't be what sends
+        assertTrue("finished", shadowOf(service).isJobFinished)
+        return shadowOf(service).isRescheduleNeeded
+    }
+
+    @Test
+    fun `the job sends what's left with the app closed, and asks for another try if it can't`() {
+        closeWithOneUnsent()
+        assertTrue("no signal: again later", runSendJob())
+        assertEquals(emptyList<String>(), app.sent)
+
+        app.online = true
+        assertFalse("all sent", runSendJob())
+        assertTrue(app.sent.single(), "\"count\":1," in app.sent.single())
+        assertFalse(app.mound.unsent)
+    }
+
+    @Test
+    fun `dimmed, the watch stays awake until a slow check has sent its pitches`() {
+        closeWithOneUnsent()
+        // Until the app's own retries are 30 s apart, so none sends it first.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(33))
+        app.online = true
+        app.slowMs = 8000
+        app.mound.dimmed(true)
+        app.tick()
+        val awake = ShadowPowerManager.getLatestWakeLock()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(12))
+        assertEquals("heard, still sending", emptyList<String>(), app.sent)
+        assertTrue(awake.isHeld)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
+        assertEquals(1, app.sent.size)
+        assertFalse(awake.isHeld)
+    }
+
+    @Test
+    fun `closed with pitches unsent, it sends them once there's a signal, and not if it's opened first`() {
+        val jobs = app.getSystemService(JobScheduler::class.java)
+        link()
         val scenario = compose.activityRule.scenario
         scenario.moveToState(Lifecycle.State.CREATED)
         assertEquals("nothing waiting", 0, jobs.allPendingJobs.size)
