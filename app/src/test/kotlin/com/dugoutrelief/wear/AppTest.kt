@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import com.dugoutrelief.core.Relay
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -61,6 +62,21 @@ class AppTest {
         tapStrike()
         compose.activityRule.scenario.recreate()
         compose.onNodeWithText("1").assertExists()
+    }
+
+    @Test
+    fun `Back closes the menu, then the app`() {
+        fun back() {
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+        }
+        compose.runOnUiThread { app.mound.openMenu() }
+        compose.onNodeWithText("Menu").assertExists()
+        back()
+        compose.onNodeWithText("Menu").assertDoesNotExist()
+        assertFalse(compose.activity.isFinishing)
+        back()
+        assertTrue(compose.activity.isFinishing)
     }
 
     private val app = RuntimeEnvironment.getApplication() as OfflineApp
