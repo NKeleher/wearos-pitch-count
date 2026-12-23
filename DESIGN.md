@@ -31,8 +31,8 @@ Color is never alone. Words, the ring, and a buzz say it too.
 - **Count:** Big Shoulders Display, ExtraBold, digits only. It's sized to the
   screen (80 of the small screen's 192), not to the text setting: it's as big as
   it can be already.
-- **Everything else:** Libre Franklin. Sentence 15sp, name and balls and strikes
-  14sp, second line 13sp, corner words, status, and `Undo` 12sp.
+- **Everything else:** Libre Franklin. Sentence 15sp, name, balls and strikes,
+  and corner words 14sp, second line 13sp, status and `Undo` 12sp.
 - Text grows with the watch's setting, and must still fit at the biggest one.
 - Too wide: use the shorter wording, then step down a size. Cut with an ellipsis
   only as a last resort.
