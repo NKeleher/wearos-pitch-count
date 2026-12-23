@@ -53,6 +53,9 @@ library.
 - A poll can bring up to 20 messages. Each is the whole state, so only the
   newest counts. If a game `ended` in an earlier one and the newest isn't live,
   it still ended. (On Pebble, `src/pkjs/index.js` does this.)
+- Closed, the watch freezes the app, so `SendJob` sends what's left. It must use
+  the app's own `Mound`: a second one would send out of order. It never polls:
+  nothing buzzes with the app closed.
 - The relay's address is `https://dugoutrelief.com/api/v1/watch/`. A local one
   may come only from a debug build setting that isn't committed.
 

@@ -35,7 +35,7 @@ it comes, and never type a count into Dugout Relief afterward.
   clash, but no pitch counted on the watch is lost to one. Extra innings start
   on the phone.
 - **No signal:** every change is saved at once and sent when the connection is
-  back.
+  back, even with the app closed.
 - **Not linked:** it still counts pitches, balls, strikes, outs, and innings.
   Limits and rest days come from Dugout Relief.
 

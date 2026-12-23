@@ -3,6 +3,7 @@ package com.dugoutrelief.wear
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import com.dugoutrelief.core.HttpRelay
@@ -23,7 +24,7 @@ open class WatchApp : Application() {
     open val dims = true
 
     val watchFace by lazy { WatchFace(this) }
-    private val scope = MainScope()
+    val scope = MainScope()
 
     val mound by lazy {
         val vibrator = getSystemService(VibratorManager::class.java).defaultVibrator
@@ -38,6 +39,26 @@ open class WatchApp : Application() {
                     .collect { (count, changedAt) -> watchFace.show(count, changedAt) }
             }
         }
+    }
+
+    /** Dimmed, the watch sleeps between ticks: hold it until this one has been heard and sent. */
+    fun tick() {
+        // One each, so a tick that ends can't let go of another's.
+        val awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dugout:tick")
+        awake.acquire(TICK_MS)
+        scope.launch {
+            try {
+                mound.tick()
+            } finally {
+                awake.release()
+            }
+        }
+    }
+
+    private companion object {
+        // Only in case something hangs: each request gives up after 10 s, and a
+        // tick makes a few at most, one after another.
+        const val TICK_MS = 60_000L
     }
 }
 
