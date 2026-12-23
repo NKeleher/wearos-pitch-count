@@ -1,5 +1,6 @@
 package com.dugoutrelief.wear
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -94,6 +95,8 @@ fun MoundScreen(
 ) {
     val menu = shown.menu
     if (menu == null && shown.cover == null) return Mound(shown, actions)
+    // Some watches have a Back button: it does what the swipe does, and doesn't close the app.
+    BackHandler(onBack = actions.dismiss)
     // Each starts afresh: a box that was swiped away stays away.
     key(menu?.title ?: shown.cover) {
         SwipeToDismissBox(onDismissed = actions.dismiss) { behind ->
