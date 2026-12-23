@@ -15,6 +15,10 @@ default:
 test:
     ./gradlew :core:test
 
+# The link against the relay's own code: Dugout Relief running locally
+test-relay url="http://localhost:8000":
+    RELAY="{{ url }}/api/v1/watch/" ./gradlew :core:test --rerun --tests '*RealRelayTest'
+
 # Formatting and Android lint
 lint:
     ./gradlew ktlintCheck :app:lintDebug

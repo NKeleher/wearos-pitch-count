@@ -78,6 +78,7 @@ softball (innings), no emoji, no exclamation marks. The connection is the
 
 ```bash
 just test          # rules and link, seconds
+just test-relay    # the link against Dugout Relief running on localhost:8000
 just shots         # every preview as a PNG in build/shots, no emulator
 just run small     # start the emulator if needed, install, and open the app
 just screen small  # save its screen to build/small.png
@@ -94,8 +95,9 @@ the biggest text.
 ## Before finishing
 
 1. `just check` passes. CI runs the same thing.
-2. For a screen change, look at the previews, then at both emulators.
-3. Update the docs above if you changed what they say.
+2. For a link change, `just test-relay` passes too. CI skips it.
+3. For a screen change, look at the previews, then at both emulators.
+4. Update the docs above if you changed what they say.
 
 Commit or push only when asked. Never publish to Google Play unless asked for
 that release.
