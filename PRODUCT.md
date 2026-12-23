@@ -48,7 +48,7 @@ Touch comes first: most Wear OS watches give apps no buttons.
 | Ball, Strike, Foul, In play | Tap that corner: top left, top right, bottom left, bottom right |
 | Out on a ball in play | That corner again, while it says `Out` |
 | Undo | The button at the bottom edge |
-| Menu | Swipe up, or turn the crown. With TalkBack, the big number |
+| Menu | Swipe up, or turn the crown. With TalkBack, double-tap the big number |
 | Answer a prompt | Its button. Swipe right for "not yet" |
 | Close the app | Swipe right |
 | At bat | Left half `Previous`, right half `Next`, and `Take the field` at the bottom |
