@@ -54,8 +54,9 @@ Color is never alone. Words, the ring, and a buzz say it too.
   along the ring, in `muted`.
 - **Center:** a dead spot about 24dp across, where the four meet.
 - **Undo:** a 48dp target in the ring's opening. It wins over the corners.
-- **Menu:** a small arrow at the very bottom edge says to swipe up. A tap on it
-  opens the menu too, so it never undoes a pitch by mistake.
+- **Menu:** a small arrow at the very bottom edge says to swipe up. It isn't a
+  button: there's no room for a second 48dp one beside `Undo`. A tap on it does
+  nothing, so it never undoes a pitch by mistake.
 - **Status:** `Inn 3 · Up to date` above `Undo`. When the sentence needs two
   lines, they take its place, and trouble (`No signal`, `12 waiting`) moves
   under the count. Trouble always shows.
@@ -69,7 +70,8 @@ Color is never alone. Words, the ring, and a buzz say it too.
 - Only one finger counts at a time.
 - Swiping right closes the app, the menu, or a prompt.
 - Swiping up 40dp opens the menu, from anywhere but a prompt. So does turning the
-  crown or bezel about two clicks: a sleeve that nudges it opens nothing.
+  crown or bezel about two clicks: a sleeve that nudges it opens nothing. With
+  TalkBack, the big number opens it.
 
 ## Prompts and notices
 
@@ -91,6 +93,9 @@ down. The same corner twice is in play, then out. Any other corner counts the
 next pitch, which means safe, and so does waiting.
 
 Notices (`#7 pitching`, `Inning 2`, `Nothing to undo`) last 2 s.
+
+TalkBack says each notice and prompt as it comes. With it on, notices and `Out?`
+last 10 s, and longer still if the watch's accessibility settings ask for it.
 
 ## At bat
 
@@ -148,4 +153,5 @@ warning.
 ## Motion
 
 A corner lights for 120 ms, and the bar on `Out?` runs for 2.5 s. Nothing decorative, and nothing that delays the next
-tap. With animations off in the watch's settings, states change at once.
+tap. With animations off in the watch's settings, states change at once, and
+the bar stays full until time is up.
