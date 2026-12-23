@@ -20,6 +20,19 @@ class WatchFace(
     private val context: Context,
 ) {
     private val notifications = NotificationManagerCompat.from(context)
+    private val channel by lazy {
+        notifications.createNotificationChannel(
+            NotificationChannelCompat
+                .Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW) // no sound or buzz of its own
+                .setName(context.getString(R.string.channel))
+                .build(),
+        )
+        CHANNEL
+    }
+
+    // What it says now, and how old the game was then.
+    private var said: String? = null
+    private var saidAt = 0L
 
     /** "#12: 18 of 85", so never a name; null takes it away, and so do 6 hours without a change. */
     fun show(
@@ -27,14 +40,13 @@ class WatchFace(
         changedAt: Long,
     ) {
         val left = changedAt + GAME_MS - System.currentTimeMillis()
-        if (count == null || left <= 0) return notifications.cancel(ID)
+        if (count == null || left <= 0) {
+            said = null
+            return notifications.cancel(ID)
+        }
+        // The same words again, for an undo or an inning: only its 6 hours need moving on, and not each time.
+        if (count == said && changedAt - saidAt < REFRESH_MS) return
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        notifications.createNotificationChannel(
-            NotificationChannelCompat
-                .Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW) // no sound or buzz of its own
-                .setName(context.getString(R.string.channel))
-                .build(),
-        )
         val open =
             PendingIntent.getActivity(
                 context,
@@ -44,7 +56,7 @@ class WatchFace(
             )
         val notification =
             NotificationCompat
-                .Builder(context, CHANNEL)
+                .Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_watch_face)
                 .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(count)
@@ -59,11 +71,14 @@ class WatchFace(
             .build()
             .apply(context)
         notifications.notify(ID, notification.build())
+        said = count
+        saidAt = changedAt
     }
 
     private companion object {
         const val ID = 1
         const val CHANNEL = "game"
+        const val REFRESH_MS = 15 * 60 * 1000L
         const val GAME_MS = 6 * 60 * 60 * 1000L // the game is probably over
     }
 }

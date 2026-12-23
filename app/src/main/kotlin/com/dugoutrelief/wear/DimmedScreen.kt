@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.AmbientMode
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.TimeTextDefaults
@@ -49,7 +48,7 @@ fun DimmedScreen(
         }
         val up = shown.atBat
         val outline = Stroke(with(LocalDensity.current) { 1.5.dp.toPx() })
-        Line(listOf(up?.name ?: shown.name), unit * 100, 14.sp, words, top.offset(y = unit * 14))
+        Line(listOf(up?.name ?: shown.name), unit * 100, type.dimmed, words, top.offset(y = unit * 14))
         BigNumber(up?.number ?: shown.number, unit * 80, Color.White, top.offset(y = unit * 33), outline)
         Line(
             when {
@@ -58,20 +57,20 @@ fun DimmedScreen(
                 else -> shown.under.takeLast(1)
             },
             unit * 130,
-            14.sp,
+            type.dimmed,
             words,
             top.offset(y = unit * 116),
         )
         Line(
             listOf(if (shown.noSignal) "${shown.inning} · ${shown.status}" else shown.inning, shown.status),
             unit * 120,
-            12.sp,
+            type.status,
             words,
             top.offset(y = unit * 136),
         )
         // This covers the watch face, so it has to tell the time too.
         val time = TimeTextDefaults.rememberTimeSource(TimeTextDefaults.timeFormat()).currentTime()
-        Line(listOf(time), unit * 80, 14.sp, words, top.offset(y = unit * 157))
+        Line(listOf(time), unit * 80, type.dimmed, words, top.offset(y = unit * 157))
     }
 }
 

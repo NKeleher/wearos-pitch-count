@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.job.JobScheduler
 import android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
 import android.os.Looper
+import android.os.VibrationAttributes
 import android.os.VibratorManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -12,7 +13,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
+import com.dugoutrelief.core.Act
 import com.dugoutrelief.core.Relay
+import com.dugoutrelief.core.Row
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -67,6 +70,11 @@ class AppTest {
         val app = RuntimeEnvironment.getApplication()
         val vibrator = shadowOf(app.getSystemService(VibratorManager::class.java).defaultVibrator)
         assertEquals(listOf(0L, 30L, 90L, 30L), vibrator.pattern.toList())
+        assertEquals(
+            "not touch feedback, which coaches turn off",
+            VibrationAttributes.USAGE_ALARM,
+            (vibrator.vibrationAttributesFromLastVibration as VibrationAttributes).usage,
+        )
 
         // Another process, reading what the first one saved.
         val again = OfflineApp().apply { attachForTest(app) }
@@ -145,6 +153,51 @@ class AppTest {
         assertEquals(listOf("1 pitch"), onWatchFace)
         app.watchFace.show(null, 0)
         assertEquals(emptyList<String>(), onWatchFace)
+    }
+
+    @Test
+    fun `the watch face isn't told the same words twice, until its 6 hours need moving on`() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val now = System.currentTimeMillis()
+        val minute = 60 * 1000L
+
+        /** Told [count], after the last telling was wiped: is it back? */
+        fun told(
+            count: String,
+            at: Long,
+        ): Boolean {
+            app.getSystemService(NotificationManager::class.java).cancelAll()
+            app.watchFace.show(count, at)
+            return onWatchFace.isNotEmpty()
+        }
+        assertEquals(
+            listOf(true, false, true, true),
+            listOf(
+                told("1 pitch", now),
+                told("1 pitch", now + minute),
+                told("2 pitches", now + 2 * minute),
+                told(
+                    "2 pitches",
+                    now + 18 * minute,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `it asks to notify once, when there's a game to show`() {
+        fun asked() = shadowOf(compose.activity).lastRequestedPermission?.requestedPermissions?.toList()
+        tapStrike()
+        assertEquals("not at the first open, nor between pitches", null, asked())
+        compose.runOnUiThread {
+            app.mound.openMenu()
+            app.mound.choose(Row(Act.TURN, ""))
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), asked())
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        assertEquals("never again", null, asked())
     }
 
     @Test

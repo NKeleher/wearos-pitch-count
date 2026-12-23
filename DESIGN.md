@@ -32,8 +32,8 @@ Color is never alone. Words, the ring, and a buzz say it too.
 - **Everything else:** Libre Franklin. Sentence 15sp, name, balls and strikes,
   and corner words 14sp, second line 13sp, status and `Undo` 12sp.
 - Text grows with the watch's setting, and must still fit at the biggest one.
-- Too wide: use the shorter wording, then step down a size. Cut with an ellipsis
-  only as a last resort.
+- Too wide: use the shorter wording, then step down a size, never below 10sp. Cut
+  with an ellipsis only as a last resort.
 
 ## The Mound, in the field
 
@@ -111,7 +111,8 @@ from Dugout Relief, it shows the pitcher's count in `muted` and `We're batting`.
 
 A scrolling list that turns with the crown. It opens at the top, or on
 `New pitcher` when the sentence says `Change pitchers`. At bat it has `Undo`,
-since `Take the field` covers the one on the Mound.
+since `Take the field` covers the one on the Mound. It shows the time at the top.
+The Mound has no room for it.
 
 ## Dimmed
 
@@ -129,12 +130,15 @@ a minute after the last pitch or touch.
 
 While a game is on, the diamond mark sits on the watch face, one tap from the
 count. Its words are `#12: 18 of 85`: numbers, never names. It goes when the game
-does, or 6 hours after the last change. The app asks to send notifications once,
-the first time it's opened, and works the same without them.
+does, or 6 hours after the last change. The app asks to send notifications once:
+when it's linked, or at the first change of sides if it isn't. It works the same
+without them.
 
 ## Haptics
 
-Same timings as Pebble, in milliseconds. A new one stops the one before.
+Same timings as Pebble, in milliseconds. A new one stops the one before. All are
+marked as alarms: Android takes a short unmarked buzz for touch feedback, and a
+watch with that turned off would count a ball without a buzz.
 
 | Event | Pattern |
 | --- | --- |
