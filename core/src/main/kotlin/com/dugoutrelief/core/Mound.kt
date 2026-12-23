@@ -677,8 +677,8 @@ class Mound(
         /** How long a corner stays lit. */
         const val LIT_MS = 120L
 
-        /** A mound visit is shorter. */
-        const val AWAKE_MS = 3 * 60_000L
+        /** Longer than between pitches. A mound visit may dim it. */
+        const val AWAKE_MS = 60_000L
         private const val STALE_GAME_MS = 6 * 60 * 60 * 1000L // probably over
     }
 }

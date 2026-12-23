@@ -63,12 +63,12 @@ class MainActivity : ComponentActivity() {
             val shown by mound.shown.collectAsStateWithLifecycle()
             val ambient = if (app.dims) rememberAmbientModeManager() else null
             CompositionLocalProvider(LocalAmbientModeManager provides ambient) {
-                val dim = ambient?.currentAmbientMode is AmbientMode.Ambient
-                LaunchedEffect(dim) { mound.dimmed(dim) }
+                val dimmed = ambient?.currentAmbientMode as? AmbientMode.Ambient
+                LaunchedEffect(dimmed != null) { mound.dimmed(dimmed != null) }
                 ambient?.AmbientTickEffect { mound.tick() }
                 Theme {
-                    if (dim) {
-                        DimmedScreen(shown)
+                    if (dimmed != null) {
+                        DimmedScreen(shown, dimmed)
                     } else {
                         Box(if (shown.awake) Modifier.keepScreenOn() else Modifier) { MoundScreen(shown, actions) }
                     }

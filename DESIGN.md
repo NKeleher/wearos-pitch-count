@@ -110,13 +110,15 @@ since `Take the field` covers the one on the Mound.
 
 ## Dimmed
 
-When the watch dims: the count in outline, a thin arc, and the inning, in white
-on black. At least 85% of the screen stays black. No animation, and no corners,
-because a tap then only wakes the watch. It hears from the phone about once a
-minute.
+When the watch dims: the count in white outline, with a thin arc, the inning, and
+the time in `muted`. At least 85% of the screen stays black, and nothing comes
+within 6dp of the edge, since the watch shifts a dimmed screen to protect it. On
+screens with few colors when dimmed, all of it is plain white with hard edges. No
+animation, and no corners, because a tap then only wakes the watch. It hears from
+the phone about once a minute.
 
 So that a pitch isn't lost to waking it, the screen stays on while fielding, for
-3 minutes after the last pitch or touch.
+a minute after the last pitch or touch.
 
 ## On the watch face
 
