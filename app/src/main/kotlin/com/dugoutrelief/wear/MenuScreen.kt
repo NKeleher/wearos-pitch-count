@@ -10,6 +10,7 @@ import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
@@ -30,14 +31,26 @@ fun MenuScreen(
     ScreenScaffold(state) { padding ->
         TransformingLazyColumn(state = state, contentPadding = padding) {
             item {
-                ListHeader(Modifier.fillMaxWidth().transformedHeight(this, spec), transformation = SurfaceTransformation(spec)) {
+                ListHeader(
+                    Modifier
+                        .fillMaxWidth()
+                        .minimumVerticalContentPadding(
+                            ListHeaderDefaults.minimumTopListContentPadding,
+                            ListHeaderDefaults.minimumBottomListContentPadding,
+                        ).transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec),
+                ) {
                     Text(menu.title)
                 }
             }
             items(menu.rows) { row ->
                 Button(
                     onClick = { onChoose(row) },
-                    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                            .transformedHeight(this, spec),
                     transformation = SurfaceTransformation(spec),
                     colors = ButtonDefaults.filledTonalButtonColors(),
                 ) {
