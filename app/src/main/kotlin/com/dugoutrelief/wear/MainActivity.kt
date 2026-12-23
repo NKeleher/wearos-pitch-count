@@ -27,7 +27,9 @@ class MainActivity : ComponentActivity() {
     private val app get() = application as WatchApp
     private val mound get() = app.mound
     private val askToNotify =
-        registerForActivityResult(RequestPermission()) { yes -> if (yes) app.watchFace.show(mound.shown.value.glance) }
+        registerForActivityResult(RequestPermission()) { yes ->
+            if (yes) mound.shown.value.let { app.watchFace.show(it.glance, it.changedAt) }
+        }
 
     private val interruptions =
         object : BroadcastReceiver() {

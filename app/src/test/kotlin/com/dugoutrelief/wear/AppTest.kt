@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import com.dugoutrelief.core.Relay
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,7 +72,18 @@ class AppTest {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         tapStrike()
         assertEquals(listOf("1 pitch"), onWatchFace)
-        app.watchFace.show(null)
+        app.watchFace.show(null, 0)
+        assertEquals(emptyList<String>(), onWatchFace)
+    }
+
+    @Test
+    fun `the watch face drops a game 6 hours after its last change, however often it's opened`() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val hour = 60 * 60 * 1000L
+        app.watchFace.show("#12: 18 of 85", System.currentTimeMillis() - 5 * hour)
+        val left = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single().timeoutAfter
+        assertTrue("$left", left in 1..hour)
+        app.watchFace.show("#12: 18 of 85", System.currentTimeMillis() - 6 * hour)
         assertEquals(emptyList<String>(), onWatchFace)
     }
 

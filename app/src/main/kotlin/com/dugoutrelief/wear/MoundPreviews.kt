@@ -36,6 +36,7 @@ internal val playing =
         lit = null,
         awake = true,
         glance = null,
+        changedAt = 0,
     )
 
 private val limit =

@@ -33,9 +33,9 @@ open class WatchApp : Application() {
         }.also { mound ->
             scope.launch {
                 mound.shown
-                    .map { it.glance }
+                    .map { it.glance to it.changedAt }
                     .distinctUntilChanged()
-                    .collect(watchFace::show)
+                    .collect { (count, changedAt) -> watchFace.show(count, changedAt) }
             }
         }
     }

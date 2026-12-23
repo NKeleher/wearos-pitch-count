@@ -21,9 +21,13 @@ class WatchFace(
 ) {
     private val notifications = NotificationManagerCompat.from(context)
 
-    /** "#12: 18 of 85", so never a name; null takes it away. */
-    fun show(count: String?) {
-        if (count == null) return notifications.cancel(ID)
+    /** "#12: 18 of 85", so never a name; null takes it away, and so do 6 hours without a change. */
+    fun show(
+        count: String?,
+        changedAt: Long,
+    ) {
+        val left = changedAt + GAME_MS - System.currentTimeMillis()
+        if (count == null || left <= 0) return notifications.cancel(ID)
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         notifications.createNotificationChannel(
             NotificationChannelCompat
@@ -48,7 +52,7 @@ class WatchFace(
                 .setCategory(NotificationCompat.CATEGORY_WORKOUT) // it sets how high the watch ranks it
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .setTimeoutAfter(GAME_MS)
+                .setTimeoutAfter(left)
         OngoingActivity
             .Builder(context, ID, notification)
             .setStatus(Status.Builder().addTemplate(count).build())
@@ -60,6 +64,6 @@ class WatchFace(
     private companion object {
         const val ID = 1
         const val CHANNEL = "game"
-        const val GAME_MS = 6 * 60 * 60 * 1000L // since the last change: the game is probably over
+        const val GAME_MS = 6 * 60 * 60 * 1000L // the game is probably over
     }
 }

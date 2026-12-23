@@ -90,6 +90,8 @@ data class Shown(
     val awake: Boolean,
     /** For the watch face, "#12: 18 of 85", so a number and never a name. null with no game under way. */
     val glance: String?,
+    /** When the game last changed, in ms. */
+    val changedAt: Long,
 )
 
 /**
@@ -312,6 +314,7 @@ class Mound(
             lit = lit,
             awake = awake && !p.batting,
             glance = glance(),
+            changedAt = game.changedAt,
         )
     }
 
