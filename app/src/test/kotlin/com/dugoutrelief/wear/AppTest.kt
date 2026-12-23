@@ -1,5 +1,7 @@
 package com.dugoutrelief.wear
 
+import android.Manifest
+import android.app.NotificationManager
 import android.os.VibratorManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -18,6 +20,7 @@ import org.robolectric.annotation.Config
 import java.io.IOException
 
 class OfflineApp : WatchApp() {
+    override val dims = false
     override val relay = Relay { _, _, _, _ -> throw IOException("offline") }
 }
 
@@ -57,6 +60,27 @@ class AppTest {
         tapStrike()
         compose.activityRule.scenario.recreate()
         compose.onNodeWithText("1").assertExists()
+    }
+
+    private val app = RuntimeEnvironment.getApplication() as OfflineApp
+    private val onWatchFace
+        get() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.map { shadowOf(it).contentText }
+
+    @Test
+    fun `the count is on the watch face until it's taken away`() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        tapStrike()
+        assertEquals(listOf("1 pitch"), onWatchFace)
+        app.watchFace.show(null)
+        assertEquals(emptyList<String>(), onWatchFace)
+    }
+
+    @Test
+    fun `counting works when notifications are refused`() {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        tapStrike()
+        compose.onNodeWithText("1").assertExists()
+        assertEquals(emptyList<String>(), onWatchFace)
     }
 }
 

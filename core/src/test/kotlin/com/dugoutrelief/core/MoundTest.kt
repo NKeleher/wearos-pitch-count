@@ -535,4 +535,99 @@ class MoundTest {
             mound.front(false)
             assertNull(shown.menu)
         }
+
+    @Test
+    fun `the screen stays on while fielding, for three minutes`() =
+        runTest {
+            open()
+            assertTrue(shown.awake)
+            advanceTimeBy(2 * 60_000)
+            taps(Pitch.BALL)
+            advanceTimeBy(2 * 60_000)
+            assertTrue("since the last pitch", shown.awake)
+            advanceTimeBy(61_000)
+            assertFalse(shown.awake)
+            taps(Pitch.BALL)
+            assertTrue(shown.awake)
+            choose("We're batting")
+            assertFalse(shown.awake)
+            mound.takeField()
+            assertTrue(shown.awake)
+        }
+
+    @Test
+    fun `dimmed, it asks once a minute, and still sends`() =
+        runTest {
+            linked()
+            says(1, 10)
+            mound.openMenu()
+            mound.dimmed(true)
+            assertNull(shown.menu)
+            settle()
+            val asked = relay.asked.size
+            advanceTimeBy(5 * 60_000)
+            assertEquals("no waiting on the relay", asked, relay.asked.size)
+            says(1, 20)
+            assertEquals("10", shown.number)
+            mound.tick()
+            settle()
+            assertEquals("20", shown.number)
+            assertEquals(asked + 1, relay.asked.size)
+            mound.dimmed(false)
+            assertTrue(shown.awake)
+            settle()
+            says(1, 30)
+            assertEquals("30", shown.number)
+        }
+
+    @Test
+    fun `the watch face gets numbers, never names`() =
+        runTest {
+            linked()
+            assertNull(shown.glance)
+            taps(Pitch.BALL)
+            assertEquals("1 pitch", shown.glance)
+            says(1, 18, more = ""","names":"12=Hank"""")
+            assertEquals("#12: 18 of 85", shown.glance)
+            choose("New game")
+            mound.accept()
+            assertNull(shown.glance)
+            says(2, 2, limit = 6, bands = "")
+            assertEquals("#12: 2 of 6 innings", shown.glance)
+        }
+
+    @Test
+    fun `opened 6 hours after the last pitch, it asks for a new game`() =
+        runTest {
+            var time = 1L
+            mound = Mound(store, relay, backgroundScope, { time }) {}
+            mound.front(true)
+            taps(Pitch.BALL)
+            mound.front(false)
+            time += 6 * 60 * 60 * 1000L
+            mound.front(true)
+            assertNull(shown.prompt)
+            mound.front(false)
+            time += 1
+            mound.front(true)
+            assertEquals(Prompt.NEW_GAME, shown.prompt)
+            mound.accept()
+            assertEquals("0", shown.number)
+        }
+
+    @Test
+    fun `no vibration is said, unless there's trouble`() =
+        runTest {
+            linked()
+            says(1, 10)
+            mound.muted(true)
+            assertEquals("Vibration off", shown.status)
+            relay.online = false
+            settle()
+            assertEquals("No signal", shown.status)
+            mound.muted(false)
+            relay.online = true
+            advanceTimeBy(31_000)
+            assertEquals("Up to date", shown.status)
+        }
 }

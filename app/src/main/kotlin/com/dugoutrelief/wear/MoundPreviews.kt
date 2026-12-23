@@ -34,6 +34,8 @@ internal val playing =
         prompt = null,
         notice = null,
         lit = null,
+        awake = true,
+        glance = null,
     )
 
 private val limit =
@@ -195,3 +197,15 @@ private fun Pitchers() =
                 ),
         ),
     )
+
+@WatchPreviews
+@Composable
+private fun Dimmed() = Theme { DimmedScreen(playing) }
+
+@WatchPreviews
+@Composable
+private fun DimmedAtBat() = Theme { DimmedScreen(batting.copy(noSignal = true, status = "No signal")) }
+
+@WatchPreviews
+@Composable
+private fun VibrationOff() = Show(playing.copy(status = "Vibration off"))

@@ -147,8 +147,8 @@ private fun Mound(
 
 // ── The ring ────────────────────────────────────────────────────────────────
 
-private const val ARC_START = 120f // degrees clockwise from 3 o'clock: 7 on the clock face
-private const val ARC_SWEEP = 300f
+const val ARC_START = 120f // degrees clockwise from 3 o'clock: 7 on the clock face
+const val ARC_SWEEP = 300f
 private val RING_INSET = 2.dp
 private val RING = 6.dp
 
@@ -174,7 +174,7 @@ private fun Ring(shown: Shown) {
     }
 }
 
-private fun DrawScope.arc(
+fun DrawScope.arc(
     color: Color,
     start: Float,
     sweep: Float,
@@ -319,13 +319,21 @@ fun BigNumber(
     size: Dp,
     color: Color,
     modifier: Modifier = Modifier,
+    outline: Stroke? = null,
 ) {
     val sp = with(LocalDensity.current) { size.toSp() }
     Text(
         number,
         modifier,
         color,
-        style = TextStyle(fontFamily = BigShoulders, fontWeight = FontWeight.ExtraBold, fontSize = sp, lineHeight = sp),
+        style =
+            TextStyle(
+                fontFamily = BigShoulders,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = sp,
+                lineHeight = sp,
+                drawStyle = outline,
+            ),
     )
 }
 

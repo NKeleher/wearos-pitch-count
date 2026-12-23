@@ -10,17 +10,33 @@ import com.dugoutrelief.core.Mound
 import com.dugoutrelief.core.Relay
 import com.dugoutrelief.core.Store
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** Holds the game for as long as the process lives, so a send outlasts the screen. Everything runs on the main thread. */
 open class WatchApp : Application() {
     /** The tests put in their own: none may make a link on dugoutrelief.com. */
     protected open val relay: Relay by lazy { HttpRelay(BuildConfig.RELAY) }
 
+    /** false in the tests: Wear OS's own part of dimming isn't there. */
+    open val dims = true
+
+    val watchFace by lazy { WatchFace(this) }
+    private val scope = MainScope()
+
     val mound by lazy {
         val vibrator = getSystemService(VibratorManager::class.java).defaultVibrator
-        Mound(Prefs(this), relay, MainScope(), System::currentTimeMillis) { pattern ->
+        Mound(Prefs(this), relay, scope, System::currentTimeMillis) { pattern ->
             // Android's begin with a pause.
             vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0) + pattern, -1))
+        }.also { mound ->
+            scope.launch {
+                mound.shown
+                    .map { it.glance }
+                    .distinctUntilChanged()
+                    .collect(watchFace::show)
+            }
         }
     }
 }
