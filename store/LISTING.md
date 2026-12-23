@@ -65,8 +65,25 @@ sending it: the answers are yours, and Google holds you to them.**
 | Does the app collect data? | Yes | Linked or not, it asks dugoutrelief.com for a code. Once linked, it sends the count. |
 | Shared with others? | No | It goes to Dugout Relief's own server, and to the phone the coach linked. |
 | Encrypted in transit? | Yes | HTTPS only |
-| Can people ask for it to be deleted? | Yes | Unlink phone deletes the link and its messages. |
-| App activity, other user-generated content | Collected, optional, app functionality | Pitch count, at-bat, inning, and the uniform numbers of pitchers brought in. Deleted within 12 hours. |
+| Can people ask for it to be deleted? | Yes | Unlink watch, in Dugout Relief's Settings: it deletes the link and its messages, or says it couldn't and to try again. See below. |
+| App activity, other user-generated content | Collected, optional, app functionality | Pitch count, at-bat, inning, and the uniform numbers of pitchers brought in. Kept 12 hours: see below. |
 | Device or other IDs | Collected, required, app functionality | The link's random ID. The app asks for one the first time it opens. It's made for this link, and isn't the watch's or the coach's. |
 | Name | Not collected | If the team's owner turns names on, short names come to the watch from the phone. The watch never sends them. |
 | Location, contacts, health, analytics, crash logs | Not collected | None are used |
+
+### What the server keeps
+
+Set by Dugout Relief's server (`backend/app/api/routes/watch.py` in its own,
+private repo) and told to coaches on its
+[privacy page](https://dugoutrelief.com/privacy). Checked 2026-12-23; check both
+again before sending the form.
+
+- **Messages** (counts, at-bat, uniform numbers): the last 20 each way. Any older
+  than 12 hours are never sent on, and are deleted the next time any watch or
+  page uses the server. They can stay in the database's history for six more
+  hours.
+- **The link:** until either side unlinks, or 60 days after Dugout Relief last
+  used it. A code nobody enters goes after a day.
+- **Unlink phone, on the watch,** asks the server to delete the link once, and
+  doesn't try again. With no signal, the watch forgets the link but the server
+  keeps it, as above. Unlink watch in Dugout Relief says so if it fails.
