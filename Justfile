@@ -19,6 +19,10 @@ test:
 test-relay url="http://localhost:8000":
     RELAY="{{ url }}/api/v1/watch/" ./gradlew :core:test --rerun --tests '*RealRelayTest'
 
+# The screen: every touch, on the JVM
+test-app:
+    ./gradlew :app:testDebugUnitTest
+
 # Formatting and Android lint
 lint:
     ./gradlew ktlintCheck :app:lintDebug
@@ -29,13 +33,14 @@ fix:
 
 # Every preview as a PNG in build/shots: no emulator
 shots:
+    ./gradlew -q :app:compileDebugKotlin
     rm -rf build/shots
     android --no-metrics preview render app --output=build/shots \
         $(android --no-metrics preview list app --format=json | grep -oP '"methodFqn": "\K[^"]+' | sort -u | sed 's/^/--fqn=/')
 
 # Everything CI runs
 check:
-    ./gradlew ktlintCheck :core:test :app:lintDebug :app:assembleDebug
+    ./gradlew ktlintCheck :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
     just shots
 
 # Start an emulator, headless: small (192dp) or large (227dp)
@@ -57,9 +62,9 @@ emu size="small":
     timeout 180 bash -c "until [ \"\$(adb -s $serial shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 2; done"
     echo "$serial is up"
 
-# Build, install and open the app on that emulator
-run size="small": (emu size)
-    ./gradlew :app:assembleDebug
+# Build, install and open the app on that emulator. With a local Dugout Relief: just run small http://10.0.2.2:8000
+run size="small" relay="": (emu size)
+    ./gradlew :app:assembleDebug {{ if relay == "" { "" } else { "-Prelay=" + relay } }}
     adb -s "$(just _serial {{ size }})" install -r app/build/outputs/apk/debug/app-debug.apk
     adb -s "$(just _serial {{ size }})" shell am start -W -n {{ app }}/.MainActivity
 

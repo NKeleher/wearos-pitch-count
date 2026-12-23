@@ -1,0 +1,449 @@
+package com.dugoutrelief.wear
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.CurvedDirection
+import androidx.wear.compose.foundation.CurvedLayout
+import androidx.wear.compose.foundation.CurvedTextStyle
+import androidx.wear.compose.foundation.basicCurvedText
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.SwipeToDismissBox
+import androidx.wear.compose.material3.Text
+import com.dugoutrelief.core.Mound
+import com.dugoutrelief.core.Pitch
+import com.dugoutrelief.core.Prompt
+import com.dugoutrelief.core.Sentence
+import com.dugoutrelief.core.Shown
+import com.dugoutrelief.core.Tone
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** What the coach can do on the Mound. */
+class MoundActions(
+    val corner: (Pitch) -> Unit = {},
+    val undo: () -> Unit = {},
+    val accept: () -> Unit = {},
+    val dismiss: () -> Unit = {},
+    val takeField: () -> Unit = {},
+)
+
+/** The prompts that cover the lower half. Out? turns a corner instead. */
+private val Shown.cover get() = prompt?.takeIf { it != Prompt.OUT }
+
+/** Swiping right answers a prompt "not yet". Without one it closes the app: that's Wear OS's own. */
+@Composable
+fun MoundScreen(
+    shown: Shown,
+    actions: MoundActions,
+) {
+    if (shown.cover == null) {
+        Mound(shown, actions)
+    } else {
+        SwipeToDismissBox(onDismissed = actions.dismiss) { behind ->
+            Mound(if (behind) shown.copy(prompt = null) else shown, actions)
+        }
+    }
+}
+
+@Composable
+private fun Mound(
+    shown: Shown,
+    actions: MoundActions,
+) {
+    val colors = MaterialTheme.colorScheme
+    val counting = !shown.batting && shown.cover == null
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(colors.background).then(
+            if (shown.cover != null) {
+                Modifier
+            } else {
+                Modifier.taps { target ->
+                    if (target == Target.UNDO) {
+                        actions.undo()
+                    } else if (counting) {
+                        actions.corner(target.pitch!!)
+                    }
+                }
+            },
+        ),
+    ) {
+        // The small round watch is 192 dp across. The number and the gaps grow with the screen.
+        val unit = maxWidth / 192
+        if (!shown.batting) Ring(shown)
+        if (counting) Corners(shown, actions.corner)
+        Scoreboard(shown, unit)
+        Below(shown, actions, unit)
+    }
+}
+
+// ── The ring ────────────────────────────────────────────────────────────────
+
+private const val ARC_START = 120f // degrees clockwise from 3 o'clock: 7 on the clock face
+private const val ARC_SWEEP = 300f
+private val RING_INSET = 2.dp
+private val RING = 6.dp
+
+@Composable
+private fun Ring(shown: Shown) {
+    val colors = MaterialTheme.colorScheme
+    val tone = shown.tone.color()
+    val fill by animateFloatAsState(shown.fill, tween(300), label = "ring")
+    Canvas(Modifier.fillMaxSize()) {
+        // At the limit it closes, and thickens: seen without reading.
+        val wide = (if (shown.atLimit) RING * 1.35f else RING).toPx()
+        if (shown.atLimit) return@Canvas arc(tone, 0f, 360f, wide)
+        arc(colors.track, ARC_START, ARC_SWEEP, wide)
+        if (fill > 0f) arc(tone, ARC_START, ARC_SWEEP * fill, wide)
+        val outer = size.minDimension / 2 - RING_INSET.toPx() + 1.dp.toPx()
+        val inner = outer - wide - 3.dp.toPx()
+        for (at in shown.notches) {
+            val a = (ARC_START + ARC_SWEEP * at) * PI.toFloat() / 180
+            val way = Offset(cos(a), sin(a))
+            drawLine(colors.background, center + way * inner, center + way * outer, 5.dp.toPx())
+            drawLine(colors.ink, center + way * inner, center + way * outer, 2.dp.toPx())
+        }
+    }
+}
+
+private fun DrawScope.arc(
+    color: Color,
+    start: Float,
+    sweep: Float,
+    wide: Float,
+) {
+    val inset = RING_INSET.toPx() + wide / 2
+    drawArc(
+        color,
+        start,
+        sweep,
+        useCenter = false,
+        topLeft = Offset(inset, inset),
+        size = Size(size.width - inset * 2, size.height - inset * 2),
+        style = Stroke(wide, cap = StrokeCap.Butt),
+    )
+}
+
+@Composable
+private fun Tone.color() =
+    when (this) {
+        Tone.GO -> MaterialTheme.colorScheme.go
+        Tone.WARN -> MaterialTheme.colorScheme.warn
+        Tone.LIMIT -> MaterialTheme.colorScheme.limit
+    }
+
+// ── The corners ─────────────────────────────────────────────────────────────
+
+/** [angle]: where its word sits on the ring, in degrees clockwise from 3 o'clock. */
+private enum class Corner(
+    val pitch: Pitch,
+    val word: String,
+    val at: Alignment,
+    val angle: Float,
+) {
+    BALL(Pitch.BALL, "Ball", Alignment.TopStart, 212f),
+    STRIKE(Pitch.STRIKE, "Strike", Alignment.TopEnd, 328f),
+    FOUL(Pitch.FOUL, "Foul", Alignment.BottomStart, 161f),
+    IN_PLAY(Pitch.IN_PLAY, "In play", Alignment.BottomEnd, 19f),
+}
+
+@Composable
+private fun CornerWord(
+    corner: Corner,
+    word: String,
+    color: Color,
+) {
+    val below = corner.angle < 180
+    val style =
+        CurvedTextStyle(MaterialTheme.typography.labelMedium.copy(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+    CurvedLayout(
+        Modifier.fillMaxSize().padding(RING_INSET + RING + 4.dp).clearAndSetSemantics {},
+        anchor = corner.angle,
+        // Read left to right along the bottom too.
+        angularDirection = if (below) CurvedDirection.Angular.CounterClockwise else CurvedDirection.Angular.Clockwise,
+    ) {
+        basicCurvedText(word, style)
+    }
+}
+
+/** The whole quarter is the target, told by [taps] above. This draws the words, and tells TalkBack. */
+@Composable
+private fun BoxScope.Corners(
+    shown: Shown,
+    onCorner: (Pitch) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val out = shown.prompt == Prompt.OUT
+    val lit = Corner.entries.find { it.pitch == shown.lit }
+    Canvas(Modifier.fillMaxSize()) {
+        fun wedge(
+            corner: Corner,
+            color: Color,
+        ) {
+            val inset = (RING_INSET + RING + 2.dp).toPx()
+            val start = listOf(180f, 270f, 90f, 0f)[corner.ordinal]
+            drawArc(color, start, 90f, true, Offset(inset, inset), Size(size.width - inset * 2, size.height - inset * 2))
+        }
+        if (out) wedge(Corner.IN_PLAY, colors.go.copy(alpha = 0.3f))
+        if (lit != null) wedge(lit, colors.go.copy(alpha = 0.45f))
+    }
+    for (corner in Corner.entries) {
+        val isOut = out && corner == Corner.IN_PLAY
+        val word = if (isOut) "Out" else corner.word
+        val color = if (corner == lit || isOut) colors.ink else colors.muted
+        CornerWord(corner, word, color)
+        Box(
+            Modifier.align(corner.at).fillMaxSize(0.5f).clearAndSetSemantics {
+                role = Role.Button
+                contentDescription = word
+                onClick {
+                    onCorner(corner.pitch)
+                    true
+                }
+            },
+        )
+    }
+}
+
+// ── The middle ──────────────────────────────────────────────────────────────
+
+@Composable
+private fun BoxScope.Scoreboard(
+    shown: Shown,
+    unit: Dp,
+) {
+    val colors = MaterialTheme.colorScheme
+    Line(listOf(shown.name), unit * 76, 14.sp, colors.ink, Modifier.align(Alignment.TopCenter).offset(y = unit * 11), FontWeight.Bold)
+    Row(
+        Modifier.align(Alignment.TopCenter).offset(y = unit * 27).clearAndSetSemantics {
+            contentDescription = "${shown.ballsStrikes.replace("-", " and ")}, ${shown.outs} out"
+        },
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(shown.ballsStrikes, color = colors.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        repeat(3) { i ->
+            Canvas(Modifier.size(8.dp)) {
+                if (i < shown.outs) {
+                    drawCircle(colors.ink)
+                } else {
+                    drawCircle(colors.ink, radius = size.minDimension / 2 - 0.75.dp.toPx(), style = Stroke(1.5.dp.toPx()))
+                }
+            }
+        }
+    }
+    // Sized by the screen, not the text setting: it's already as big as it can be.
+    val big = with(LocalDensity.current) { (unit * 80).toSp() }
+    Text(
+        shown.number,
+        Modifier.align(Alignment.TopCenter).offset(y = unit * 33),
+        color =
+            if (shown.atLimit) {
+                colors.limit
+            } else if (shown.batting) {
+                colors.muted
+            } else {
+                colors.ink
+            },
+        style = TextStyle(fontFamily = BigShoulders, fontWeight = FontWeight.ExtraBold, fontSize = big, lineHeight = big),
+    )
+}
+
+/** Below the number: what comes next, a notice, a prompt, or the way back to the field. */
+@Composable
+private fun BoxScope.Below(
+    shown: Shown,
+    actions: MoundActions,
+    unit: Dp,
+) {
+    val colors = MaterialTheme.colorScheme
+    val cover = shown.cover
+    if (cover != null) return Ask(cover.title, cover.button, unit, actions.accept)
+    if (shown.batting) return Ask(shown.notice ?: "We're batting", "Take the field", unit, actions.takeField)
+
+    // Two lines of what's next leave no room for the link's: trouble goes above
+    // them, and "Up to date" goes without saying.
+    val two =
+        shown.prompt == Prompt.OUT ||
+            (
+                shown.notice == null &&
+                    shown.sentences
+                        .first()
+                        .second
+                        .isNotEmpty()
+            )
+    val late = shown.noSignal && shown.under.size > 1
+    val under = if (two && !late && (shown.noSignal || shown.under == listOf(""))) listOf(shown.status) else shown.under
+    Column(
+        Modifier.align(Alignment.TopCenter).offset(y = unit * 109).height(unit * 55),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Line(under, unit * 112, 12.sp, if (late || (two && shown.noSignal)) colors.warn else colors.muted)
+        when {
+            shown.notice != null -> Line(listOf(shown.notice!!), unit * 110, 15.sp, colors.go, weight = FontWeight.Bold)
+            shown.prompt == Prompt.OUT -> OutCountdown(unit)
+            else -> Next(shown, unit)
+        }
+        if (!two) {
+            Line(
+                listOf("${shown.inning} · ${shown.status}", if (shown.status == "Up to date") shown.inning else shown.status),
+                unit * 112,
+                12.sp,
+                if (shown.noSignal) colors.warn else colors.muted,
+            )
+        }
+    }
+    Text(
+        "Undo",
+        Modifier
+            .align(Alignment.BottomCenter)
+            .size(UNDO_WIDTH, UNDO_HEIGHT)
+            .clearAndSetSemantics {
+                role = Role.Button
+                contentDescription = "Undo"
+                onClick {
+                    actions.undo()
+                    true
+                }
+            }.padding(top = 19.dp),
+        color = colors.ink,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun Next(
+    shown: Shown,
+    unit: Dp,
+) {
+    val color = if (shown.tone == Tone.GO) MaterialTheme.colorScheme.ink else shown.tone.color()
+    Line(shown.sentences.map(Sentence::first), unit * 101, 15.sp, color, weight = FontWeight.Bold)
+    if (shown.sentences
+            .first()
+            .second
+            .isNotEmpty()
+    ) {
+        Line(shown.sentences.map(Sentence::second), unit * 116, 13.sp, color, weight = FontWeight.Bold)
+    }
+}
+
+/** Out? and the time left to say so. An empty bar is "not out". */
+@Composable
+private fun OutCountdown(unit: Dp) {
+    val colors = MaterialTheme.colorScheme
+    Line(listOf("Out?"), unit * 101, 15.sp, colors.ink, weight = FontWeight.Bold)
+    var left by remember { mutableFloatStateOf(1f) }
+    val shownLeft by animateFloatAsState(left, tween(Mound.OUT_MS.toInt(), easing = LinearEasing), label = "out")
+    LaunchedEffect(Unit) { left = 0f }
+    Canvas(Modifier.padding(vertical = 4.dp).size(unit * 60, 4.dp)) {
+        drawRect(colors.track)
+        drawRect(colors.go, size = Size(size.width * shownLeft, size.height))
+    }
+}
+
+/** A question or a state, and one button that fills the bottom of the glass. */
+@Composable
+private fun BoxScope.Ask(
+    title: String,
+    button: String,
+    unit: Dp,
+    onClick: () -> Unit,
+) {
+    // Midway between the number and the button.
+    Box(Modifier.align(Alignment.TopCenter).offset(y = unit * 112).height(unit * 21), contentAlignment = Alignment.Center) {
+        Line(listOf(title), unit * 130, 15.sp, MaterialTheme.colorScheme.ink, Modifier.wrapContentHeight(unbounded = true), FontWeight.Bold)
+    }
+    Box(Modifier.fillMaxSize().clip(CircleShape)) {
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(unit * 59)
+                .background(MaterialTheme.colorScheme.go)
+                .clickable(role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Line(listOf(button), unit * 120, 17.sp, MaterialTheme.colorScheme.onPrimary, Modifier.padding(top = unit * 16), FontWeight.Bold)
+        }
+    }
+}
+
+/** One line: the first of [wordings] that fits. */
+@Composable
+private fun Line(
+    wordings: List<String>,
+    width: Dp,
+    size: TextUnit,
+    color: Color,
+    modifier: Modifier = Modifier,
+    weight: FontWeight = FontWeight.Medium,
+) {
+    if (wordings.last().isEmpty()) return
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodyMedium.copy(color = color, fontWeight = weight, fontSize = size, lineHeight = size * 1.15f)
+    val room = with(LocalDensity.current) { width.toPx() }
+
+    fun fits(
+        words: String,
+        style: TextStyle,
+    ) = measurer.measure(words, style, maxLines = 1).size.width <= room
+    // Every wording at full size, then smaller; at worst, the last one cut short.
+    val (words, fitted) =
+        listOf(1f, 0.87f, 0.72f)
+            .map { style.copy(fontSize = size * it, lineHeight = size * it * 1.15f) }
+            .firstNotNullOfOrNull { s -> wordings.firstOrNull { fits(it, s) }?.let { it to s } }
+            ?: (wordings.last() to style.copy(fontSize = size * 0.72f))
+    Text(words, modifier.widthIn(max = width), style = fitted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}

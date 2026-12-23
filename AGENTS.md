@@ -30,9 +30,9 @@ because the phone can't tell which one it's talking to. The screen need not.
 
 | Path | What it holds |
 | --- | --- |
-| `core/` | The game's rules and the link. Plain Kotlin: never import `android.*` or `androidx.*`, so its tests run in seconds. |
+| `core/` | The game's rules, the link, and `Mound.kt`: what the screen says, asks, and buzzes. Plain Kotlin: never import `android.*` or `androidx.*`, so its tests run in seconds. |
 | `scripts/record-games.mjs` | Records the games `RecordedGamesTest` replays. Needs Node and a `pebble-pitch-count` checkout beside this one. |
-| `app/` | The screen, haptics, storage, and Android's lifecycle. No rules here. |
+| `app/` | Draws what `Mound` says (`MoundScreen.kt`), turns fingers into corners (`Touch.kt`), and holds storage, the vibrator, and Android's lifecycle. No rules here. |
 | `.claude/skills/` | Google's Android skills. Don't edit them: update with `android skills add --agent=claude-code --project=. <name>`. |
 
 There is one screen and a menu. No dependency injection, database, or navigation
@@ -61,6 +61,8 @@ library.
   only once the team's owner agrees. Show them, but never send them back, log
   them, or put them on the watch face or in a notification.
 - No backup or transfer to another device (`data_extraction_rules.xml`).
+- App tests use a stand-in relay (`OfflineApp`), so none makes a link on
+  dugoutrelief.com.
 - No analytics, no accounts, no real player names in tracked files.
 
 **Counting**
@@ -77,10 +79,12 @@ softball (innings), no emoji, no exclamation marks. The connection is the
 ## Looking at it
 
 ```bash
-just test          # rules and link, seconds
+just test          # rules, link, and what the screen says, seconds
+just test-app      # touch and the app itself, on the JVM
 just test-relay    # the link against Dugout Relief running on localhost:8000
 just shots         # every preview as a PNG in build/shots, no emulator
 just run small     # start the emulator if needed, install, and open the app
+just run small http://10.0.2.2:8000  # the same, with Dugout Relief on this computer
 just screen small  # save its screen to build/small.png
 just stop small
 ```

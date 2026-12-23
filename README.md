@@ -3,7 +3,8 @@
 Count baseball pitches and softball innings on a Wear OS watch, linked to
 [Dugout Relief](https://dugoutrelief.com).
 
-**Not ready to use yet.** The app only shows its name so far. It's a port of the
+**Not ready to use yet.** It counts pitches, but has no menu, and hasn't been
+tried on a watch. It's a port of the
 [Pebble app](https://github.com/NKeleher/pebble-pitch-count), which is out now.
 
 ## Build it
@@ -46,4 +47,5 @@ say what it does, how it looks, and how it talks.
 ## License
 
 MIT, in [`LICENSE`](LICENSE). The Android skills in `.claude/skills` are
-Google's, under Apache 2.0.
+Google's, under Apache 2.0. The fonts are under the Open Font License, in
+[`licenses`](licenses).

@@ -16,6 +16,14 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "RELAY", "\"https://dugoutrelief.com/api/v1/watch/\"")
+    }
+
+    buildTypes {
+        debug {
+            // Only a debug build can talk to a local Dugout Relief: `just run small http://10.0.2.2:8000`.
+            providers.gradleProperty("relay").orNull?.let { buildConfigField("String", "RELAY", "\"$it/api/v1/watch/\"") }
+        }
     }
 
     compileOptions {
@@ -25,6 +33,12 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    // The touch tests run on the JVM.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
 
     lint {
@@ -43,9 +57,15 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     implementation(libs.activity.compose)
+    implementation(libs.compose.foundation)
+    implementation(libs.lifecycle.runtime.compose)
     implementation(libs.wear.compose.material3)
     implementation(libs.wear.compose.foundation)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.wear.tooling.preview)
     debugImplementation(libs.compose.ui.tooling) // draws the previews
+    debugImplementation(libs.compose.ui.test.manifest)
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }

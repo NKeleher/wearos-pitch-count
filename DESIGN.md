@@ -1,7 +1,8 @@
 # Design: Dugout Relief for Wear OS
 
-The plan for the screen. Sizes are starting points, to be settled in previews
-and then on a real watch. Once built, this describes what's there.
+The Mound in the field is built, and settled in previews only: nothing here has
+been tried on a real watch. At bat, the menu, and the dimmed screen are still
+the plan.
 
 ## The idea
 
@@ -17,7 +18,7 @@ app's dark theme, so state colors mean the same everywhere.
 | --- | --- | --- |
 | `ground` | `#000000` | Background |
 | `ink` | `#FFFFFF` | Count, names, notches |
-| `muted` | `#A9B7C4` | Link status, `of 85`, corner letters |
+| `muted` | `#A9B7C4` | Link status, `of 85`, corner words |
 | `track` | `#2F4353` | The part of the ring not filled |
 | `go` | `#4CC2B4` | Ring in normal play, a lit corner, a batter's number |
 | `warn` | `#F2C14E` | Two pitches or fewer from a rest day or the limit, `Finish the batter`, `No signal` |
@@ -27,31 +28,37 @@ Color is never alone. Words, the ring, and a buzz say it too.
 
 ## Type
 
-- **Count:** Big Shoulders Display, ExtraBold, about 72sp on the small screen.
-- **Everything else:** Libre Franklin. Sentence 16sp, name 14sp, status 12sp.
-- Nothing a coach needs is under 12sp. Text grows with the watch's setting, and
-  must still fit at the biggest one.
-- Too wide: step down a size, then use the shorter wording, then wrap. Cut with
-  an ellipsis only as a last resort.
+- **Count:** Big Shoulders Display, ExtraBold, digits only. It's sized to the
+  screen (80 of the small screen's 192), not to the text setting: it's as big as
+  it can be already.
+- **Everything else:** Libre Franklin. Sentence 15sp, name, balls and strikes,
+  and corner words 14sp, second line 13sp, status and `Undo` 12sp.
+- Text grows with the watch's setting, and must still fit at the biggest one.
+- Too wide: use the shorter wording, then step down a size. Cut with an ellipsis
+  only as a last resort.
 
 ## The Mound, in the field
 
 ```
-          0-2  ● ○ ○
-     Ball     #12     Strike
-              18
-             of 85
-     Foul  3 to 1 rest  In play
+              #12
+            1-2 ● ○ ○
+     Ball               Strike
+               18
+              of 85
+     Foul 3 to 1 rest day In play
+        Inn 3 · Up to date
               Undo
 ```
 
 - **Ring:** 300 degrees round the edge, open at the bottom, with a notch at each
-  rest day.
-- **Corners:** the whole quarter of the screen is the target. The word sits near
-  the edge, in `muted`.
+  rest day. At the limit it closes to a full circle and gets thicker.
+- **Corners:** the whole quarter of the screen is the target. The word curves
+  along the ring, in `muted`.
 - **Center:** a dead spot about 24dp across, where the four meet.
 - **Undo:** a 48dp target in the ring's opening. It wins over the corners.
-- **Status:** `Inn 1 · Up to date` near the bottom. Trouble always shows.
+- **Status:** `Inn 3 · Up to date` above `Undo`. When the sentence needs two
+  lines, they take its place, and trouble (`No signal`, `12 waiting`) moves
+  under the count. Trouble always shows.
 
 ## Touch
 
@@ -64,11 +71,11 @@ Color is never alone. Words, the ring, and a buzz say it too.
 
 ## Prompts and notices
 
-Prompts sit over the lower half. Each has one large button.
+Prompts sit over the lower half. Each has one button that fills the bottom of
+the glass, and the corners do nothing until it's answered.
 
 | Prompt | Button | Otherwise |
 | --- | --- | --- |
-| Out? | Out | Gone in 2.5 s, or with the next pitch: safe |
 | Three outs | We're batting | Swipe right: not yet |
 | New pitcher? | Start | Swipe right |
 | New game? | Start | Swipe right |
@@ -76,9 +83,12 @@ Prompts sit over the lower half. Each has one large button.
 | Game ended? | Close | Swipe right |
 | Unlink phone? | Unlink | Swipe right |
 
-During `Out?`, the three corners it doesn't cover still count. During the
-others, corners do nothing. Notices (`#7 pitching`, `Inning 2`,
-`Nothing to undo`) last 2 s.
+`Out?` is different, because the next pitch may come first. For 2.5 s after a
+ball in play, the In play corner lights up and becomes `Out`, with a bar running
+down. The same corner twice is in play, then out. Any other corner counts the
+next pitch, which means safe, and so does waiting.
+
+Notices (`#7 pitching`, `Inning 2`, `Nothing to undo`) last 2 s.
 
 ## At bat
 
@@ -113,11 +123,9 @@ Same timings as Pebble, in milliseconds. A new one stops the one before.
 | The limit | 500, 200, 500, 200, 500, and once more after 20 s unless touched |
 
 Moving through the batting order doesn't buzz: a buzz means a pitch or a
-warning. The switch in Dugout Relief turns off the pitch ticks, never the
-warnings.
+warning.
 
 ## Motion
 
-Corner 120 ms, prompt sliding up 200 ms, ring filling at the limit 300 ms, and
-the 2.5 s bar on `Out?`. Nothing decorative, and nothing that delays the next
+A corner lights for 120 ms, and the bar on `Out?` runs for 2.5 s. Nothing decorative, and nothing that delays the next
 tap. With animations off in the watch's settings, states change at once.
