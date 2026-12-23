@@ -39,111 +39,114 @@ class RealRelayTest {
         val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val scope = CoroutineScope(thread + Job())
         val store = MapStore()
-        runBlocking {
-            withContext(thread) {
-                val game = Game(store, System::currentTimeMillis)
-                val news = mutableListOf<News>()
-                val link = Link(store, game, radio, scope, System::currentTimeMillis) { news += it }
+        try {
+            runBlocking {
+                withContext(thread) {
+                    val game = Game(store, System::currentTimeMillis)
+                    val news = mutableListOf<News>()
+                    val link = Link(store, game, radio, scope, System::currentTimeMillis) { news += it }
 
-                suspend fun until(
-                    what: String,
-                    met: () -> Boolean,
-                ) = try {
-                    withTimeout(8000) { while (!met()) delay(20) }
-                } catch (e: Exception) {
-                    throw AssertionError("never: $what (${link.state}, ${game.play}, ${game.pitcher})", e)
-                }
+                    suspend fun until(
+                        what: String,
+                        met: () -> Boolean,
+                    ) = try {
+                        withTimeout(8000) { while (!met()) delay(20) }
+                    } catch (e: Exception) {
+                        throw AssertionError("never: $what (${link.state}, ${game.play}, ${game.pitcher})", e)
+                    }
 
-                fun pitch(type: Pitch) {
-                    game.pitch(type)
+                    fun pitch(type: Pitch) {
+                        game.pitch(type)
+                        link.changed()
+                    }
+
+                    game.newGame(true)
+                    link.listen(true)
+                    until("a code") { link.code.length == 8 }
+                    val claimed = Json.parseToJsonElement(http.call("POST", "claim", "", """{"code":"${link.code}"}""")).jsonObject
+                    val id = claimed("id")!!
+                    val token = claimed("token")!!
+                    until("linked") { link.linked }
+
+                    suspend fun says(
+                        no: Int,
+                        uniform: String,
+                        total: Int,
+                        inning: Int,
+                        play: String,
+                    ) = http.call(
+                        "POST",
+                        "links/$id/messages",
+                        token,
+                        """{"live":true,"pitcherNo":$no,"inning":$inning,"total":$total,"uniform":"$uniform","limit":85,""" +
+                            """"bands":"21:1,36:2","sport":"baseball","arms":"7/85/0/21:1,36:2;4/75/12/21:1",""" +
+                            """"order":"12,7,,4","batsFirst":false,"play":"$play","names":"12=Hank;7=Sam H."}""",
+                    )
+
+                    suspend fun heard(): JsonObject {
+                        val reply = Json.parseToJsonElement(http.call("GET", "links/$id/messages?after=0&wait=0", token, null)).jsonObject
+                        return reply
+                            .getValue("messages")
+                            .jsonArray
+                            .last()
+                            .jsonObject
+                            .getValue("body")
+                            .jsonObject
+                    }
+
+                    val first = game.pitcher.number + 1
+                    says(first, "12", 0, 1, "0/0/0/0/0")
+                    until("the pitcher") { game.pitcher.name == "#12" }
+                    assertEquals("Hank", link.nameOf("12"))
+
+                    repeat(9) { pitch(Pitch.STRIKE) }
+                    assertEquals(3, game.play.outs)
+                    until("sent") { link.waiting == 0 }
+                    assertEquals(listOf(9, "0/0/0/3/0"), listOf(heard().number("count"), heard()("play")))
+                    game.endFielding()
                     link.changed()
+                    until("at bat") { link.waiting == 0 }
+                    assertEquals("1/0/0/0/0", heard()("play"))
+
+                    // A pitcher from the phone, then one from the watch.
+                    says(first + 1, "4", 12, 2, "0/0/0/0/1")
+                    until("#4") { game.pitcher.name == "#4" && game.inning() == 2 }
+                    assertEquals(12, game.play.count)
+                    val was = game.play.count
+                    val inning = game.lastInning()
+                    game.pickPitcher("7/85/0/21:1,36:2")
+                    link.picked("7", was, inning)
+                    link.changed()
+                    until("the pick") { link.waiting == 0 }
+                    assertEquals("${first + 2}/7/12/1", heard()("changes"))
+
+                    // Five pitches with no signal, and the page moves on meanwhile.
+                    signal = false
+                    link.listen(true)
+                    repeat(5) { pitch(Pitch.FOUL) }
+                    until("no signal") { link.state == Link.State.OFFLINE }
+                    assertEquals(5, link.waiting)
+                    says(first + 2, "7", 0, 2, "0/0/0/0/1")
+                    signal = true
+                    until("caught up") { link.waiting == 0 && link.state == Link.State.OK }
+                    assertEquals(listOf(5, first + 2), listOf(heard().number("count"), heard().number("pitcherNo")))
+                    assertEquals(5, game.play.count)
+
+                    http.call("POST", "links/$id/messages", token, """{"live":false,"pitcherNo":${first + 2},"ended":true}""")
+                    until("ended") { News.ENDED in news }
+                    game.resetGame(true)
+                    assertTrue(link.discard(rewind = false))
+
+                    // Unlinked here: gone there, and a new code.
+                    link.forget()
+                    until("another code") { link.code.length == 8 }
+                    val status = runCatching { heard() }.exceptionOrNull() as RelayError
+                    assertEquals(404, status.status)
                 }
-
-                game.newGame(true)
-                link.listen(true)
-                until("a code") { link.code.length == 8 }
-                val claimed = Json.parseToJsonElement(http.call("POST", "claim", "", """{"code":"${link.code}"}""")).jsonObject
-                val id = claimed("id")!!
-                val token = claimed("token")!!
-                until("linked") { link.linked }
-
-                suspend fun says(
-                    no: Int,
-                    uniform: String,
-                    total: Int,
-                    inning: Int,
-                    play: String,
-                ) = http.call(
-                    "POST",
-                    "links/$id/messages",
-                    token,
-                    """{"live":true,"pitcherNo":$no,"inning":$inning,"total":$total,"uniform":"$uniform","limit":85,""" +
-                        """"bands":"21:1,36:2","sport":"baseball","arms":"7/85/0/21:1,36:2;4/75/12/21:1",""" +
-                        """"order":"12,7,,4","batsFirst":false,"play":"$play","names":"12=Hank;7=Sam H."}""",
-                )
-
-                suspend fun heard(): JsonObject {
-                    val reply = Json.parseToJsonElement(http.call("GET", "links/$id/messages?after=0&wait=0", token, null)).jsonObject
-                    return reply
-                        .getValue("messages")
-                        .jsonArray
-                        .last()
-                        .jsonObject
-                        .getValue("body")
-                        .jsonObject
-                }
-
-                val first = game.pitcher.number + 1
-                says(first, "12", 0, 1, "0/0/0/0/0")
-                until("the pitcher") { game.pitcher.name == "#12" }
-                assertEquals("Hank", link.nameOf("12"))
-
-                repeat(9) { pitch(Pitch.STRIKE) }
-                assertEquals(3, game.play.outs)
-                until("sent") { link.waiting == 0 }
-                assertEquals(listOf(9, "0/0/0/3/0"), listOf(heard().number("count"), heard()("play")))
-                game.endFielding()
-                link.changed()
-                until("at bat") { link.waiting == 0 }
-                assertEquals("1/0/0/0/0", heard()("play"))
-
-                // A pitcher from the phone, then one from the watch.
-                says(first + 1, "4", 12, 2, "0/0/0/0/1")
-                until("#4") { game.pitcher.name == "#4" && game.inning() == 2 }
-                assertEquals(12, game.play.count)
-                val was = game.play.count
-                val inning = game.lastInning()
-                game.pickPitcher("7/85/0/21:1,36:2")
-                link.picked("7", was, inning)
-                link.changed()
-                until("the pick") { link.waiting == 0 }
-                assertEquals("${first + 2}/7/12/1", heard()("changes"))
-
-                // Five pitches with no signal, and the page moves on meanwhile.
-                signal = false
-                link.listen(true)
-                repeat(5) { pitch(Pitch.FOUL) }
-                until("no signal") { link.state == Link.State.OFFLINE }
-                assertEquals(5, link.waiting)
-                says(first + 2, "7", 0, 2, "0/0/0/0/1")
-                signal = true
-                until("caught up") { link.waiting == 0 && link.state == Link.State.OK }
-                assertEquals(listOf(5, first + 2), listOf(heard().number("count"), heard().number("pitcherNo")))
-                assertEquals(5, game.play.count)
-
-                http.call("POST", "links/$id/messages", token, """{"live":false,"pitcherNo":${first + 2},"ended":true}""")
-                until("ended") { News.ENDED in news }
-                game.resetGame(true)
-                assertTrue(link.discard(rewind = false))
-
-                // Unlinked here: gone there, and a new code.
-                link.forget()
-                until("another code") { link.code.length == 8 }
-                val status = runCatching { heard() }.exceptionOrNull() as RelayError
-                assertEquals(404, status.status)
-                scope.cancel()
             }
+        } finally {
+            scope.cancel()
+            thread.close()
         }
-        thread.close()
     }
 }
