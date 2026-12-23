@@ -1,0 +1,69 @@
+name: Release
+
+# A tag such as v0.1.0 makes the signed app bundle to upload to Google Play by
+# hand. Nothing here publishes it. See RELEASING.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tag is the app's version
+        run: grep -qF "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # No cache: this build gets the upload key.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+
+      - name: Set up just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: "1.59.0"
+
+      - name: Install the Android CLI and SDK
+        run: |
+          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          android --no-metrics --sdk="$ANDROID_HOME" sdk install platforms/android-37.2
+          android --no-metrics --sdk="$ANDROID_HOME" sdk install build-tools/37.0.0
+
+      - name: Tests, lint, build and previews
+        run: just check
+
+      - name: Build and sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+        run: |
+          export UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          base64 -d <<< "$KEYSTORE_BASE64" > "$UPLOAD_KEYSTORE"
+          just bundle
+          rm "$UPLOAD_KEYSTORE"
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab | grep -q "jar verified"
+
+      - name: Upload the bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-release
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error

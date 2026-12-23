@@ -43,6 +43,8 @@ by joining the `kvm` group.
 [`PRODUCT.md`](PRODUCT.md), [`DESIGN.md`](DESIGN.md), and [`BRAND.md`](BRAND.md)
 say what it does, how it looks, and how it talks.
 
+[`RELEASING.md`](RELEASING.md) covers trying it on a real watch and Google Play.
+
 ## License
 
 MIT, in [`LICENSE`](LICENSE). The Android skills in `.claude/skills` are
