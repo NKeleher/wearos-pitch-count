@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Coach at the plate, from Dugout Relief's favicon.svg, inside the round mask. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.176"
+        android:scaleY="0.176"
+        android:translateX="8.944"
+        android:translateY="8.944">
+        <path
+            android:fillColor="@color/infield_dirt"
+            android:pathData="M256,80 L432,256 L256,432 L80,256 Z" />
+        <path
+            android:fillColor="@color/baseball_blue"
+            android:pathData="M220,222 a36,36 0,1 1,72 0 a36,36 0,1 1,-72 0 Z" />
+        <path
+            android:pathData="M256,432 l75,-75 v-75 H181 v75 Z"
+            android:strokeColor="@color/baseball_blue"
+            android:strokeLineJoin="round"
+            android:strokeWidth="18" />
+        <path
+            android:fillColor="@color/neutral_light"
+            android:pathData="M256,432 l75,-75 v-75 H181 v75 Z" />
+    </group>
+</vector>

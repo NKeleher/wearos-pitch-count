@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark in one color, for the watch to tint: mound and plate are cut out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.176"
+        android:scaleY="0.176"
+        android:translateX="8.944"
+        android:translateY="8.944">
+        <path
+            android:fillColor="@android:color/white"
+            android:fillType="evenOdd"
+            android:pathData="M256,80 L432,256 L256,432 L80,256 Z M220,222 a36,36 0,1 1,72 0 a36,36 0,1 1,-72 0 Z M256,414 l57,-57 v-57 H199 v57 Z" />
+    </group>
+</vector>

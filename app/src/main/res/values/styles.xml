@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="baseball_blue">#1B4965</color>
+    <color name="infield_dirt">#D4A574</color>
+    <color name="neutral_light">#ECF0F1</color>
+
+    <style name="App" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowSplashScreenBackground">@android:color/black</item>
+    </style>
+</resources>
