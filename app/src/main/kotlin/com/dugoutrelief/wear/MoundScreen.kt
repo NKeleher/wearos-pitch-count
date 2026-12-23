@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -67,6 +69,7 @@ import com.dugoutrelief.core.Tone
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import com.dugoutrelief.core.Row as MenuRow
 
 /** What the coach can do on the Mound. */
 class MoundActions(
@@ -75,22 +78,30 @@ class MoundActions(
     val accept: () -> Unit = {},
     val dismiss: () -> Unit = {},
     val takeField: () -> Unit = {},
+    val step: (Int) -> Unit = {},
+    val openMenu: () -> Unit = {},
+    val choose: (MenuRow) -> Unit = {},
 )
 
 /** The prompts that cover the lower half. Out? turns a corner instead. */
 private val Shown.cover get() = prompt?.takeIf { it != Prompt.OUT }
 
-/** Swiping right answers a prompt "not yet". Without one it closes the app: that's Wear OS's own. */
+/** Swiping right closes the menu, or answers a prompt "not yet". Without either it closes the app: that's Wear OS's own. */
 @Composable
 fun MoundScreen(
     shown: Shown,
     actions: MoundActions,
 ) {
-    if (shown.cover == null) {
-        Mound(shown, actions)
-    } else {
+    val menu = shown.menu
+    if (menu == null && shown.cover == null) return Mound(shown, actions)
+    // Each starts afresh: a box that was swiped away stays away.
+    key(menu?.title ?: shown.cover) {
         SwipeToDismissBox(onDismissed = actions.dismiss) { behind ->
-            Mound(if (behind) shown.copy(prompt = null) else shown, actions)
+            when {
+                behind -> Mound(shown.copy(prompt = null), actions)
+                menu != null -> MenuScreen(menu, actions.choose)
+                else -> Mound(shown, actions)
+            }
         }
     }
 }
@@ -107,11 +118,13 @@ private fun Mound(
             if (shown.cover != null) {
                 Modifier
             } else {
-                Modifier.taps { target ->
-                    if (target == Target.UNDO) {
-                        actions.undo()
-                    } else if (counting) {
-                        actions.corner(target.pitch!!)
+                Modifier.swipeUp(actions.openMenu).crown(actions.openMenu).taps { target ->
+                    when {
+                        // At bat the button is over these two.
+                        target == Target.MENU -> if (counting) actions.openMenu()
+                        target == Target.UNDO -> if (counting) actions.undo()
+                        counting -> actions.corner(target.pitch!!)
+                        shown.atBat != null -> actions.step(if (target == Target.BALL || target == Target.FOUL) -1 else 1)
                     }
                 }
             },
@@ -119,10 +132,16 @@ private fun Mound(
     ) {
         // The small round watch is 192 dp across. The number and the gaps grow with the screen.
         val unit = maxWidth / 192
-        if (!shown.batting) Ring(shown)
-        if (counting) Corners(shown, actions.corner)
-        Scoreboard(shown, unit)
-        Below(shown, actions, unit)
+        val atBat = shown.atBat
+        if (atBat != null && shown.cover == null) {
+            AtBatScreen(shown, atBat, actions, unit)
+        } else {
+            if (!shown.batting) Ring(shown)
+            if (counting) Corners(shown, actions.corner)
+            Scoreboard(shown, unit)
+            Below(shown, actions, unit)
+        }
+        if (shown.cover == null) MenuHandle(counting, if (counting && !shown.atLimit) colors.muted else colors.background, actions.openMenu)
     }
 }
 
@@ -196,18 +215,19 @@ private enum class Corner(
     IN_PLAY(Pitch.IN_PLAY, "In play", Alignment.BottomEnd, 19f),
 }
 
+/** Along the ring at [angle], in degrees clockwise from 3 o'clock. */
 @Composable
-private fun CornerWord(
-    corner: Corner,
+fun CurvedWord(
     word: String,
+    angle: Float,
     color: Color,
 ) {
-    val below = corner.angle < 180
+    val below = angle < 180
     val style =
         CurvedTextStyle(MaterialTheme.typography.labelMedium.copy(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold))
     CurvedLayout(
         Modifier.fillMaxSize().padding(RING_INSET + RING + 4.dp).clearAndSetSemantics {},
-        anchor = corner.angle,
+        anchor = angle,
         // Read left to right along the bottom too.
         angularDirection = if (below) CurvedDirection.Angular.CounterClockwise else CurvedDirection.Angular.Clockwise,
     ) {
@@ -240,7 +260,7 @@ private fun BoxScope.Corners(
         val isOut = out && corner == Corner.IN_PLAY
         val word = if (isOut) "Out" else corner.word
         val color = if (corner == lit || isOut) colors.ink else colors.muted
-        CornerWord(corner, word, color)
+        CurvedWord(word, corner.angle, color)
         Box(
             Modifier.align(corner.at).fillMaxSize(0.5f).clearAndSetSemantics {
                 role = Role.Button
@@ -281,20 +301,31 @@ private fun BoxScope.Scoreboard(
             }
         }
     }
-    // Sized by the screen, not the text setting: it's already as big as it can be.
-    val big = with(LocalDensity.current) { (unit * 80).toSp() }
+    val color =
+        if (shown.atLimit) {
+            colors.limit
+        } else if (shown.batting) {
+            colors.muted
+        } else {
+            colors.ink
+        }
+    BigNumber(shown.number, unit * 80, color, Modifier.align(Alignment.TopCenter).offset(y = unit * 33))
+}
+
+/** Sized by the screen, not the text setting: it's already as big as it can be. */
+@Composable
+fun BigNumber(
+    number: String,
+    size: Dp,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val sp = with(LocalDensity.current) { size.toSp() }
     Text(
-        shown.number,
-        Modifier.align(Alignment.TopCenter).offset(y = unit * 33),
-        color =
-            if (shown.atLimit) {
-                colors.limit
-            } else if (shown.batting) {
-                colors.muted
-            } else {
-                colors.ink
-            },
-        style = TextStyle(fontFamily = BigShoulders, fontWeight = FontWeight.ExtraBold, fontSize = big, lineHeight = big),
+        number,
+        modifier,
+        color,
+        style = TextStyle(fontFamily = BigShoulders, fontWeight = FontWeight.ExtraBold, fontSize = sp, lineHeight = sp),
     )
 }
 
@@ -355,7 +386,7 @@ private fun BoxScope.Below(
                     actions.undo()
                     true
                 }
-            }.padding(top = 19.dp),
+            }.padding(top = 29.dp),
         color = colors.ink,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
@@ -405,6 +436,15 @@ private fun BoxScope.Ask(
     Box(Modifier.align(Alignment.TopCenter).offset(y = unit * 112).height(unit * 21), contentAlignment = Alignment.Center) {
         Line(listOf(title), unit * 130, 15.sp, MaterialTheme.colorScheme.ink, Modifier.wrapContentHeight(unbounded = true), FontWeight.Bold)
     }
+    BottomButton(button, unit, onClick)
+}
+
+@Composable
+fun BottomButton(
+    words: String,
+    unit: Dp,
+    onClick: () -> Unit,
+) {
     Box(Modifier.fillMaxSize().clip(CircleShape)) {
         Box(
             Modifier
@@ -415,14 +455,47 @@ private fun BoxScope.Ask(
                 .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Line(listOf(button), unit * 120, 17.sp, MaterialTheme.colorScheme.onPrimary, Modifier.padding(top = unit * 16), FontWeight.Bold)
+            Line(listOf(words), unit * 120, 17.sp, MaterialTheme.colorScheme.onPrimary, Modifier.padding(top = unit * 16), FontWeight.Bold)
+        }
+    }
+}
+
+/** Says there's more below: swipe up. In the field [taps] tells a tap on it; over a button it needs its own. */
+@Composable
+private fun BoxScope.MenuHandle(
+    inField: Boolean,
+    color: Color,
+    onClick: () -> Unit,
+) {
+    val tap =
+        if (inField) {
+            Modifier.semantics {
+                role = Role.Button
+                onClick {
+                    onClick()
+                    true
+                }
+            }
+        } else {
+            Modifier.clickable(role = Role.Button, onClick = onClick)
+        }
+    Canvas(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .size(UNDO_WIDTH, HANDLE_HEIGHT)
+            .semantics { contentDescription = "Menu" }
+            .then(tap),
+    ) {
+        val tip = Offset(center.x, size.height - 8.dp.toPx())
+        for (side in listOf(-1, 1)) {
+            drawLine(color, tip, tip + Offset(side * 6.dp.toPx(), 3.5.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
         }
     }
 }
 
 /** One line: the first of [wordings] that fits. */
 @Composable
-private fun Line(
+fun Line(
     wordings: List<String>,
     width: Dp,
     size: TextUnit,

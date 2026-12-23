@@ -1,8 +1,7 @@
 # Design: Dugout Relief for Wear OS
 
-The Mound in the field is built, and settled in previews only: nothing here has
-been tried on a real watch. At bat, the menu, and the dimmed screen are still
-the plan.
+Built, and settled in previews only: nothing here has been tried on a real
+watch. The dimmed screen is still the plan.
 
 ## The idea
 
@@ -56,6 +55,8 @@ Color is never alone. Words, the ring, and a buzz say it too.
   along the ring, in `muted`.
 - **Center:** a dead spot about 24dp across, where the four meet.
 - **Undo:** a 48dp target in the ring's opening. It wins over the corners.
+- **Menu:** a small arrow at the very bottom edge says to swipe up. A tap on it
+  opens the menu too, so it never undoes a pitch by mistake.
 - **Status:** `Inn 3 · Up to date` above `Undo`. When the sentence needs two
   lines, they take its place, and trouble (`No signal`, `12 waiting`) moves
   under the count. Trouble always shows.
@@ -67,7 +68,9 @@ Color is never alone. Words, the ring, and a buzz say it too.
 - It counts when the finger lifts, and the quarter it started in is the pitch.
 - The corner lights in `go` for 120 ms and its word turns white.
 - Only one finger counts at a time.
-- Swiping right closes the app, or a prompt. Swiping up opens the menu.
+- Swiping right closes the app, the menu, or a prompt.
+- Swiping up 40dp opens the menu, from anywhere but a prompt. So does turning the
+  crown or bezel about two clicks: a sleeve that nudges it opens nothing.
 
 ## Prompts and notices
 
@@ -93,13 +96,18 @@ Notices (`#7 pitching`, `Inning 2`, `Nothing to undo`) last 2 s.
 ## At bat
 
 The batter's number in `go`, so it isn't read as a pitch count, with who's on
-deck and in the hole. `Previous` on the left, `Next` on the right, and `Take the
-field` at the bottom. No ring, and no buzzes.
+deck and in the hole. The left half is `Previous`, the right half `Next`, and
+`Take the field` fills the bottom. No ring, and no buzzes. With no signal, that
+takes the place of who's in the hole.
+
+A batter with no number shows their spot in the order, in `muted`. With no order
+from Dugout Relief, it shows the pitcher's count in `muted` and `We're batting`.
 
 ## Menu
 
 A scrolling list that turns with the crown. It opens at the top, or on
-`New pitcher` when the sentence says `Change pitchers`.
+`New pitcher` when the sentence says `Change pitchers`. At bat it has `Undo`,
+since `Take the field` covers the one on the Mound.
 
 ## Dimmed
 

@@ -1,8 +1,12 @@
 package com.dugoutrelief.wear
 
 import androidx.compose.runtime.Composable
+import com.dugoutrelief.core.Act
+import com.dugoutrelief.core.AtBat
+import com.dugoutrelief.core.Menu
 import com.dugoutrelief.core.Pitch
 import com.dugoutrelief.core.Prompt
+import com.dugoutrelief.core.Row
 import com.dugoutrelief.core.Sentence
 import com.dugoutrelief.core.Shown
 import com.dugoutrelief.core.Tone
@@ -25,6 +29,8 @@ internal val playing =
         status = "Up to date",
         noSignal = false,
         batting = false,
+        atBat = null,
+        menu = null,
         prompt = null,
         notice = null,
         lit = null,
@@ -115,6 +121,18 @@ private fun GameEnded() = Show(limit.copy(prompt = Prompt.ENDED))
 
 @WatchPreviews
 @Composable
+private fun ResetGame() = Show(playing.copy(prompt = Prompt.RESET))
+
+@WatchPreviews
+@Composable
+private fun NewPitcher() = Show(playing.copy(prompt = Prompt.PITCHER))
+
+@WatchPreviews
+@Composable
+private fun UnlinkPhone() = Show(playing.copy(prompt = Prompt.UNLINK))
+
+@WatchPreviews
+@Composable
 private fun Batting() = Show(playing.copy(batting = true, outs = 0, ballsStrikes = "0-0"))
 
 @WatchPreviews
@@ -131,5 +149,69 @@ private fun Softball() =
             notches = emptyList(),
             under = listOf("of 6 innings"),
             sentences = listOf(Sentence("2 innings left")),
+        ),
+    )
+
+private val batting =
+    playing.copy(
+        batting = true,
+        outs = 0,
+        ballsStrikes = "0-0",
+        atBat = AtBat("Sam H.", "24", true, listOf(Sentence("On deck Hank", "In the hole #17"), Sentence("On deck Hank", "Then #17"))),
+    )
+
+@WatchPreviews
+@Composable
+private fun AtBatNow() = Show(batting)
+
+@WatchPreviews
+@Composable
+private fun AtBatNoSignal() =
+    Show(
+        batting.copy(
+            noSignal = true,
+            status = "No signal",
+            atBat =
+                AtBat(
+                    "Batter 11",
+                    "11",
+                    false,
+                    listOf(Sentence("On deck batter 12", "In the hole #17"), Sentence("On deck batter 12", "Then #17")),
+                ),
+        ),
+    )
+
+private val menu =
+    Menu(
+        "Menu",
+        listOf(
+            Row(Act.TURN, "We're batting"),
+            Row(Act.HIT_BY_PITCH, "Hit by pitch"),
+            Row(Act.OUT, "Out, no pitch"),
+            Row(Act.MINUS, "Take off 1 pitch"),
+            Row(Act.PHONE, "Change pitcher on phone"),
+            Row(Act.NEW, "New game"),
+            Row(Act.UNLINK, "Unlink phone"),
+        ),
+    )
+
+@WatchPreviews
+@Composable
+private fun MenuTop() = Show(playing.copy(menu = menu))
+
+@WatchPreviews
+@Composable
+private fun MenuAtPitcher() = Show(limit.copy(menu = menu.copy(at = 4)))
+
+@WatchPreviews
+@Composable
+private fun Pitchers() =
+    Show(
+        limit.copy(
+            menu =
+                Menu(
+                    "New pitcher",
+                    listOf(Row(Act.PICK, "Hank · 65 left"), Row(Act.PICK, "#4 · 63 left"), Row(Act.PHONE, "Others on phone")),
+                ),
         ),
     )
