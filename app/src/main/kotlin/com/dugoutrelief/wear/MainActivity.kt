@@ -11,7 +11,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val actions = MoundActions(mound::corner, mound::undo, mound::accept, mound::dismiss, mound::takeField)
+        val actions =
+            MoundActions(
+                corner = mound::corner,
+                undo = mound::undo,
+                accept = mound::accept,
+                dismiss = mound::dismiss,
+                takeField = mound::takeField,
+                step = mound::step,
+                openMenu = mound::openMenu,
+                choose = mound::choose,
+            )
         setContent {
             val shown by mound.shown.collectAsStateWithLifecycle()
             Theme { MoundScreen(shown, actions) }

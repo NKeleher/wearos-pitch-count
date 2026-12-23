@@ -4,16 +4,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import com.dugoutrelief.core.Act
+import com.dugoutrelief.core.AtBat
+import com.dugoutrelief.core.Menu
 import com.dugoutrelief.core.Pitch
 import com.dugoutrelief.core.Prompt
+import com.dugoutrelief.core.Row
+import com.dugoutrelief.core.Sentence
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -36,10 +44,16 @@ class TouchTest {
             Theme {
                 MoundScreen(
                     shown.value,
-                    MoundActions(did::add, { did += "undo" }, { did += "accept" }, { did += "not yet" }, {
-                        did +=
-                            "field"
-                    }),
+                    MoundActions(
+                        corner = did::add,
+                        undo = { did += "undo" },
+                        accept = { did += "accept" },
+                        dismiss = { did += "not yet" },
+                        takeField = { did += "field" },
+                        step = did::add,
+                        openMenu = { did += "menu" },
+                        choose = { did += it.label },
+                    ),
                 )
             }
         }
@@ -175,5 +189,97 @@ class TouchTest {
             listOf(Target.BALL, Target.IN_PLAY, Target.UNDO, null),
             listOf(at(200f, 200f), at(260f, 260f), at(227f, 400f), at(230f, 230f)),
         )
+    }
+
+    private fun swipe(
+        x: Int,
+        y: Int,
+        by: Offset,
+    ) = touch {
+        down(Offset(x * 2f, y * 2f))
+        repeat(10) { moveBy(by / 5f) }
+        up()
+    }
+
+    private val batting =
+        playing.copy(batting = true, atBat = AtBat("At bat", "7", true, listOf(Sentence("On deck #4", "Then #9"))))
+
+    @Test
+    fun `swiping up opens the menu, and counts nothing`() {
+        swipe(40, 140, Offset(0f, -60f))
+        expect("menu")
+        swipe(150, 180, Offset(10f, -60f))
+        expect("menu")
+        swipe(40, 140, Offset(0f, -30f))
+        swipe(40, 40, Offset(0f, 60f))
+        swipe(40, 140, Offset(60f, -50f))
+        expect()
+        tap(96, 188)
+        expect("menu")
+        tap(96, 178)
+        expect("undo")
+    }
+
+    @Test
+    fun `at bat, left goes back and right goes on`() {
+        shown.value = batting
+        tap(40, 40)
+        tap(150, 40)
+        tap(20, 110)
+        tap(170, 110)
+        expect(-1, 1, -1, 1)
+        tap(96, 160)
+        expect("field")
+        tap(96, 188)
+        expect("menu")
+        // From the button too, which it doesn't press.
+        swipe(96, 180, Offset(0f, -45f))
+        expect("menu")
+        for (label in listOf("Previous", "Next", "Menu")) {
+            compose.onNodeWithContentDescription(label).performSemanticsAction(SemanticsActions.OnClick)
+        }
+        expect(-1, 1, "menu")
+    }
+
+    @Test
+    fun `the menu takes the screen`() {
+        shown.value = playing.copy(menu = Menu("Menu", listOf(Row(Act.TURN, "We're batting"), Row(Act.OUT, "Out, no pitch"))))
+        compose.waitForIdle()
+        tap(10, 60)
+        expect()
+        compose.onNodeWithText("We're batting").performClick()
+        expect("We're batting")
+        swipe(20, 100, Offset(170f, 0f))
+        expect("not yet")
+        // Under it, the prompt it covered: a box swiped away doesn't take this one along.
+        shown.value = playing.copy(prompt = Prompt.ENDED)
+        compose.waitForIdle()
+        compose.onNodeWithText("Close").performClick()
+        expect("accept")
+    }
+
+    @Test
+    fun `it opens where the coach needs it`() {
+        val rows = List(8) { Row(Act.OUT, "Row $it") }
+        shown.value = playing.copy(menu = Menu("Menu", rows, at = 6))
+        compose.waitForIdle()
+        compose.onNodeWithText("Row 6").assertIsDisplayed()
+        compose.onNodeWithText("Row 0").assertDoesNotExist()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `a real turn of the crown opens the menu, a nudge doesn't`() {
+        /** How far, and 0 for a second's rest. One call: the events' clock starts over with each. */
+        fun turn(vararg px: Float) {
+            compose.onRoot().performRotaryScrollInput {
+                for (far in px) if (far == 0f) advanceEventTime(1000) else rotateToScrollVertically(far)
+            }
+            compose.waitForIdle()
+        }
+        turn(100f, 0f, 100f, 0f, -300f)
+        expect()
+        turn(100f, 100f)
+        expect("menu")
     }
 }

@@ -18,8 +18,38 @@ enum class Prompt(
     OUT("Out?", "Out"),
     INNING("Three outs", "We're batting"),
     NEW_GAME("New game?", "Start"),
+    RESET("Reset game?", "Reset"),
     ENDED("Game ended?", "Close"),
+    PITCHER("New pitcher?", "Start"),
+    UNLINK("Unlink phone?", "Unlink"),
 }
+
+/** What a line of the menu does. */
+enum class Act { TURN, UNDO, HIT_BY_PITCH, OUT, MINUS, PITCHER, PHONE, NEW, RESET, UNLINK, PICK }
+
+/** [arm]: for [Act.PICK], who comes in, as Dugout Relief said it. */
+data class Row(
+    val act: Act,
+    val label: String,
+    val arm: String = "",
+)
+
+/** Opens with the row [at] in the middle. */
+data class Menu(
+    val title: String,
+    val rows: List<Row>,
+    val at: Int = 0,
+)
+
+/** Our half, with the order from Dugout Relief: who's up, not the count. */
+data class AtBat(
+    val name: String,
+    val number: String,
+    /** [number] is on their back, not their spot in the order. */
+    val uniform: Boolean,
+    /** On deck and in the hole. */
+    val next: List<Sentence>,
+)
 
 /** WARN: two pitches or fewer from a rest day or the limit. LIMIT: at it, and nothing else. */
 enum class Tone { GO, WARN, LIMIT }
@@ -50,6 +80,8 @@ data class Shown(
     val status: String,
     val noSignal: Boolean,
     val batting: Boolean,
+    val atBat: AtBat?,
+    val menu: Menu?,
     val prompt: Prompt?,
     val notice: String?,
     /** The corner just counted. */
@@ -75,6 +107,7 @@ class Mound(
     private val haptics = Haptics(scope, vibrate)
     private val link = Link(store, game, relay, scope, now, ::refresh)
 
+    private var menu: Menu? = null
     private var prompt: Prompt? = null
     private var notice: String? = null
     private var lit: Pitch? = null
@@ -101,6 +134,31 @@ class Mound(
 
     /** The pitcher's name, or "#12"; "" for one with neither. */
     private fun pitcherName() = link.nameOf(game.pitcher.name.drop(1), 0).ifEmpty { game.pitcher.name }
+
+    private fun atBat(): AtBat? {
+        val p = game.play
+        val order = game.batters
+        if (!p.batting || order.isEmpty()) return null
+
+        // The batter this many after the one up: their name, "#7", or "batter 3".
+        fun batter(by: Int): String {
+            val i = (p.up + by) % order.size
+            return link.nameOf(order[i], i + 1).ifEmpty { if (order[i].isEmpty()) "batter ${i + 1}" else "#${order[i]}" }
+        }
+        val no = order[p.up]
+        val onDeck = "On deck ${batter(1)}"
+        return AtBat(
+            name = link.nameOf(no, p.up + 1).ifEmpty { if (no.isEmpty()) "Batter ${p.up + 1}" else "At bat" },
+            number = no.ifEmpty { "${p.up + 1}" },
+            uniform = no.isNotEmpty(),
+            next =
+                if (order.size > 2) {
+                    listOf("In the hole", "Then").map { Sentence(onDeck, "$it ${batter(2)}") }
+                } else {
+                    listOf(Sentence(onDeck))
+                },
+        )
+    }
 
     /** Longest first, and the color that goes with them. */
     private fun sentence(): Pair<List<Sentence>, Tone> {
@@ -226,6 +284,9 @@ class Mound(
             status = status(),
             noSignal = link.state == Link.State.OFFLINE,
             batting = p.batting,
+            atBat = atBat(),
+            // Names may be turned off while the list is open.
+            menu = menu?.let { m -> m.copy(rows = m.rows.map { if (it.act == Act.PICK) it.copy(label = armLabel(it.arm)) else it }) },
             prompt = prompt,
             notice = notice,
             lit = lit,
@@ -300,6 +361,16 @@ class Mound(
         finish(game.out())
     }
 
+    /** Undo and Take off 1 pitch: nothing to take back is said, not felt. */
+    private fun takeBack(
+        ok: Boolean,
+        none: String,
+    ) {
+        if (!ok) return say(none)
+        haptics.buzz(Haptics.UNDO)
+        finish()
+    }
+
     /** Our half to theirs, or back. */
     private fun turn() {
         if (game.play.batting) game.takeField() else game.endFielding()
@@ -310,18 +381,24 @@ class Mound(
     /** A corner. In play, then the same corner again while it says Out: an out. */
     fun corner(type: Pitch) {
         haptics.acknowledge()
-        if (game.play.batting || (prompt != null && prompt != Prompt.OUT)) return
+        if (game.play.batting || menu != null || (prompt != null && prompt != Prompt.OUT)) return
         lit = type
         later("lit", LIT_MS) { lit = null }
         if (prompt == Prompt.OUT && type == Pitch.IN_PLAY) out() else pitch(type)
     }
 
-    /** Nothing to take back is said, not felt. */
     fun undo() {
         haptics.acknowledge()
-        if (!game.undo()) return say("Nothing to undo")
-        haptics.buzz(Haptics.UNDO)
-        finish()
+        if (!change()) takeBack(game.undo(), "Nothing to undo")
+    }
+
+    /** At bat, the next batter (1) or the one before (-1). No buzz: one would feel like a pitch counted. */
+    fun step(by: Int) {
+        haptics.acknowledge()
+        if (!game.play.batting || game.batters.isEmpty()) return
+        game.step(by)
+        link.changed()
+        redraw()
     }
 
     fun takeField() {
@@ -340,27 +417,152 @@ class Mound(
                 link.newGame()
                 finish()
             }
-            Prompt.ENDED -> {
-                game.resetGame(true)
-                link.discard(rewind = false)
+            Prompt.PITCHER -> {
+                game.newPitcher()
+                finish()
+            }
+            Prompt.UNLINK -> {
+                ask(null)
+                link.forget()
+            }
+            Prompt.RESET, Prompt.ENDED -> {
+                val ended = prompt == Prompt.ENDED
+                game.resetGame(ended || !link.linked)
+                val unsent = link.discard(rewind = !ended)
                 haptics.buzz(Haptics.UNDO)
                 ask(null)
-                say("Game closed")
+                say(
+                    if (ended) {
+                        "Game closed"
+                    } else if (unsent) {
+                        "Nothing sent"
+                    } else {
+                        "Game reset"
+                    },
+                )
             }
         }
     }
 
-    /** "Not yet". */
+    /** Out of the menu, or "not yet" to a prompt. */
     fun dismiss() {
         haptics.acknowledge()
-        ask(null)
+        if (menu == null) return ask(null)
+        menu = null
+        redraw()
+    }
+
+    // ── The menu ────────────────────────────────────────────────────────────
+
+    fun openMenu() {
+        haptics.acknowledge()
+        val p = game.play
+        val rows = mutableListOf<Row>()
+
+        fun row(
+            act: Act,
+            label: String,
+        ) = rows.add(Row(act, label))
+        if (p.batting) {
+            row(Act.TURN, "Take the field")
+            row(Act.UNDO, "Undo") // in the field it's on the Mound
+        } else {
+            row(Act.TURN, "We're batting")
+            row(Act.HIT_BY_PITCH, "Hit by pitch")
+            row(Act.OUT, "Out, no pitch")
+        }
+        // Softball counts innings: Undo takes one back.
+        if (game.pitcher.sport == Sport.BASEBALL) row(Act.MINUS, "Take off 1 pitch")
+        // Linked, Dugout Relief says who can come in. Until it has, changes are made
+        // there; the line stays, so the coach knows where it went.
+        val pitcherRow = rows.size
+        if (!link.linked || link.canPick) row(Act.PITCHER, "New pitcher") else row(Act.PHONE, "Change pitcher on phone")
+        // Reset game in place of New game while counts haven't reached Dugout Relief.
+        if (if (link.linked) link.waiting > 0 else game.inProgress()) row(Act.RESET, "Reset game") else row(Act.NEW, "New game")
+        if (link.linked) row(Act.UNLINK, "Unlink phone")
+        // The sentence says "Change pitchers": start there.
+        val change = game.atLimit() && game.pitcher.sport == Sport.BASEBALL && !p.batterOpen && !p.batting
+        menu = Menu("Menu", rows, if (change) pitcherRow else 0)
+        redraw()
+    }
+
+    /** One who can come in, with what they have left. */
+    private fun armLabel(arm: String): String {
+        val a = arm.split("/")
+        val limit = a[1].toInt()
+        val left = limit - a[2].toInt()
+        val who = link.nameOf(a[0]).ifEmpty { "#${a[0]}" }
+        return when {
+            limit == 0 -> who
+            game.pitcher.sport == Sport.SOFTBALL -> "$who · ${plural(left, "inning", "innings")}"
+            else -> "$who · $left left"
+        }
+    }
+
+    /** Who can come in, best first. */
+    private fun openPicker() {
+        menu = Menu("New pitcher", arms().map { Row(Act.PICK, "", it) } + Row(Act.PHONE, "Others on phone"))
+        redraw()
+    }
+
+    private fun arms() = link.arms.split(";").filter(String::isNotEmpty)
+
+    /** Brings in [arm]; without one, takes a pick back: false when there's none. */
+    private fun change(arm: String = ""): Boolean {
+        val was = game.play.count
+        val inning = game.lastInning()
+        if (arm.isNotEmpty()) {
+            game.pickPitcher(arm)
+        } else if (!game.takeBackPick()) {
+            return false
+        }
+        link.picked((if (arm.isEmpty()) "-" else "") + game.pitcher.name.drop(1), was, inning)
+        val name = pitcherName()
+        haptics.tick(Pitch.IN_PLAY)
+        finish()
+        say(if (arm.isEmpty()) "Back to ${name.ifEmpty { "pitcher" }}" else "$name pitching")
+        return true
+    }
+
+    /** A line of the menu. */
+    fun choose(row: Row) {
+        haptics.acknowledge()
+        if (menu == null) return // two taps at once
+        menu = null
+        when (row.act) {
+            Act.TURN -> turn()
+            Act.UNDO -> undo()
+            Act.HIT_BY_PITCH -> pitch(Pitch.HIT_BY_PITCH)
+            Act.OUT -> out()
+            Act.MINUS -> takeBack(game.minusOne(), "Count is 0")
+            Act.NEW -> ask(Prompt.NEW_GAME)
+            Act.RESET -> ask(Prompt.RESET)
+            Act.UNLINK -> ask(Prompt.UNLINK)
+            Act.PITCHER ->
+                when {
+                    !link.linked -> ask(Prompt.PITCHER)
+                    link.canPick -> openPicker()
+                    else -> say("Change on phone")
+                }
+            // Dugout Relief may have changed the list while it was open.
+            Act.PICK ->
+                when {
+                    row.arm in arms() -> change(row.arm)
+                    link.canPick -> openPicker()
+                    else -> say("Change on phone")
+                }
+            Act.PHONE -> say("Change on phone")
+        }
     }
 
     /** The app is in front ([on]) or not. Sends go on either way. */
     fun front(on: Boolean) {
         link.listen(on)
         timers["minute"]?.cancel()
-        if (!on) return
+        if (!on) {
+            menu = null // the count, next time
+            return redraw()
+        }
         link.sendLatest()
         // "4m ago" gets older.
         timers["minute"] =
@@ -389,6 +591,7 @@ class Mound(
             return ask(asked ?: if (game.play.outs > 2 && !game.play.batting) Prompt.INNING else null)
         }
         haptics.acknowledge()
+        if (news != News.COUNT) menu = null // what's in it goes by the side and the pitcher, and it would hide the prompt
         if (news == News.ENDED) {
             haptics.buzz(Haptics.BAND)
             return ask(Prompt.ENDED)

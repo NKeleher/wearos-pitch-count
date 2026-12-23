@@ -4,6 +4,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -324,5 +325,214 @@ class MoundTest {
             assertEquals("Hank", shown.name)
             says(1, 10)
             assertEquals("#12", shown.name)
+        }
+
+    private fun said(field: String) =
+        relay.posts
+            .last()[field]!!
+            .jsonPrimitive.content
+
+    private fun rows() = shown.menu!!.rows.map(Row::label)
+
+    private fun TestScope.choose(label: String) {
+        if (shown.menu == null) mound.openMenu()
+        mound.choose(shown.menu!!.rows.single { it.label == label })
+        settle()
+    }
+
+    private val order = ""","play":"1/0/0/0/0","order":"7,,4""""
+
+    @Test
+    fun `at bat, who's up and who's next`() =
+        runTest {
+            linked()
+            says(1, 10, more = order)
+            advanceTimeBy(2001)
+            val felt = buzzes.size
+            assertEquals(
+                AtBat("At bat", "7", true, listOf(Sentence("On deck batter 2", "In the hole #4"), Sentence("On deck batter 2", "Then #4"))),
+                shown.atBat,
+            )
+            mound.step(1)
+            assertEquals(listOf("Batter 2", "2", false), shown.atBat!!.let { listOf(it.name, it.number, it.uniform) })
+            mound.step(-1)
+            mound.step(-1)
+            assertEquals("4", shown.atBat!!.number)
+            assertEquals("no buzz: it would feel like a pitch", felt, buzzes.size)
+            settle()
+            assertTrue(said("play"), said("play").startsWith("1/0/0/0/2"))
+            mound.takeField()
+            assertNull(shown.atBat)
+            mound.step(1)
+            assertEquals("10", shown.number)
+        }
+
+    @Test
+    fun `names at bat, and an order of two`() =
+        runTest {
+            linked()
+            says(1, 10, more = ""","play":"1/0/0/0/0","order":"7,","names":"7=Hank;@2=Ava"""")
+            assertEquals(AtBat("Hank", "7", true, listOf(Sentence("On deck Ava"))), shown.atBat)
+        }
+
+    @Test
+    fun `the menu with no link`() =
+        runTest {
+            open()
+            mound.openMenu()
+            assertEquals(listOf("We're batting", "Hit by pitch", "Out, no pitch", "Take off 1 pitch", "New pitcher", "New game"), rows())
+            taps(Pitch.BALL)
+            assertEquals("the corners are under it", "0", shown.number)
+            choose("Take off 1 pitch")
+            assertEquals("Count is 0", shown.notice)
+            assertNull(shown.menu)
+            choose("Hit by pitch")
+            assertEquals(listOf(120L), buzzes.last())
+            assertEquals("1", shown.number)
+            choose("Out, no pitch")
+            assertEquals(listOf("1", 1), listOf(shown.number, shown.outs))
+            choose("Take off 1 pitch")
+            assertEquals("0", shown.number)
+            taps(Pitch.BALL)
+            choose("New pitcher")
+            assertEquals(Prompt.PITCHER, shown.prompt)
+            assertEquals("asked first", "1", shown.number)
+            mound.accept()
+            assertEquals(listOf("0", "New pitcher"), listOf(shown.number, shown.name))
+            choose("Reset game")
+            mound.accept()
+            assertEquals(0, shown.outs)
+            assertEquals("Nothing sent", shown.notice)
+            choose("New game")
+            assertEquals(Prompt.NEW_GAME, shown.prompt)
+        }
+
+    @Test
+    fun `batting by mistake is undone from the menu`() =
+        runTest {
+            open()
+            taps(Pitch.BALL)
+            choose("Out, no pitch")
+            choose("We're batting")
+            assertTrue(shown.batting)
+            mound.openMenu()
+            assertEquals(listOf("Take the field", "Undo"), rows().take(2))
+            choose("Undo")
+            assertFalse(shown.batting)
+            assertEquals(listOf("Inn 1", 1, "1"), listOf(shown.inning, shown.outs, shown.number))
+        }
+
+    @Test
+    fun `picking a pitcher, and taking the pick back`() =
+        runTest {
+            linked()
+            says(1, 84, more = ""","arms":"7/85/20/21:1,36:2;4/75/12/","names":"4=Ava"""")
+            taps(Pitch.IN_PLAY)
+            mound.dismiss()
+            assertEquals("At the limit / Change pitchers", words())
+            mound.openMenu()
+            assertEquals("New pitcher", shown.menu!!.let { it.rows[it.at].label })
+            choose("New pitcher")
+            assertEquals("New pitcher", shown.menu!!.title)
+            assertEquals(listOf("#7 · 65 left", "Ava · 63 left", "Others on phone"), rows())
+            choose("Ava · 63 left")
+            assertEquals("Ava pitching", shown.notice)
+            assertEquals(listOf("12", "Ava"), listOf(shown.number, shown.name))
+            assertEquals("2/4/85/1", said("changes"))
+            mound.undo()
+            settle()
+            assertEquals("Back to #12", shown.notice)
+            assertEquals("85", shown.number)
+            // The rest come in on the phone.
+            mound.openMenu()
+            choose("New pitcher")
+            choose("Others on phone")
+            assertEquals("Change on phone", shown.notice)
+        }
+
+    @Test
+    fun `a list that changed while it was open picks no one`() =
+        runTest {
+            linked()
+            says(1, 10, more = ""","arms":"7/85/20/;4/75/12/"""")
+            choose("New pitcher")
+            val row = shown.menu!!.rows.first()
+            says(1, 10, more = ""","arms":"4/75/12/"""")
+            mound.choose(row)
+            assertEquals(listOf("#4 · 63 left", "Others on phone"), rows())
+            assertEquals("10", shown.number)
+            says(1, 10)
+            mound.choose(shown.menu!!.rows.first())
+            assertNull(shown.menu)
+            assertEquals("Change on phone", shown.notice)
+        }
+
+    @Test
+    fun `no one to pick is the phone's to change`() =
+        runTest {
+            linked()
+            says(1, 10)
+            mound.openMenu()
+            assertEquals(listOf("Change pitcher on phone", "New game", "Unlink phone"), rows().takeLast(3))
+            choose("Change pitcher on phone")
+            assertEquals("Change on phone", shown.notice)
+        }
+
+    @Test
+    fun `reset with no signal sends nothing, and unlinking asks first`() =
+        runTest {
+            linked()
+            says(1, 10)
+            relay.online = false
+            taps(Pitch.BALL)
+            advanceTimeBy(11_000)
+            mound.openMenu()
+            assertTrue("Reset game" in rows())
+            choose("Reset game")
+            assertEquals(Prompt.RESET, shown.prompt)
+            mound.accept()
+            assertEquals("0", shown.number)
+            relay.online = true
+            advanceTimeBy(31_000)
+            choose("Unlink phone")
+            assertEquals(Prompt.UNLINK, shown.prompt)
+            mound.dismiss()
+            choose("Unlink phone")
+            mound.accept()
+            settle()
+            assertEquals("Watch code", shown.status)
+        }
+
+    @Test
+    fun `softball has no pitch to take off, and innings to give`() =
+        runTest {
+            linked()
+            says(1, 1, limit = 3, bands = "", more = ""","arms":"7/3/2/;4/3/1/;9/0/0/"""")
+            mound.openMenu()
+            assertFalse("Take off 1 pitch" in rows())
+            choose("New pitcher")
+            assertEquals(listOf("#7 · 1 inning", "#4 · 2 innings", "#9"), rows().dropLast(1))
+        }
+
+    @Test
+    fun `the phone's news closes the menu, but not for a pitch`() =
+        runTest {
+            linked()
+            says(1, 10, more = ""","play":"0/0/0/2/0"""")
+            mound.openMenu()
+            says(1, 11, more = ""","play":"0/1/0/2/0"""")
+            assertEquals("Menu", shown.menu?.title)
+            says(1, 11, more = ""","play":"1/0/0/0/0"""")
+            assertNull(shown.menu)
+            mound.openMenu()
+            relay.page("""{"live":false,"pitcherNo":1,"ended":true}""")
+            settle()
+            assertNull(shown.menu)
+            assertEquals(Prompt.ENDED, shown.prompt)
+            mound.dismiss()
+            // Nor is it there on coming back.
+            mound.openMenu()
+            mound.front(false)
+            assertNull(shown.menu)
         }
 }

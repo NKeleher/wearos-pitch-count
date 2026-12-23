@@ -3,8 +3,7 @@
 Count baseball pitches and softball innings on a Wear OS watch, linked to
 [Dugout Relief](https://dugoutrelief.com).
 
-**Not ready to use yet.** It counts pitches, but has no menu, and hasn't been
-tried on a watch. It's a port of the
+**Not ready to use yet.** It hasn't been tried on a watch. It's a port of the
 [Pebble app](https://github.com/NKeleher/pebble-pitch-count), which is out now.
 
 ## Build it

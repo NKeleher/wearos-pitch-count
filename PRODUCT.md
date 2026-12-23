@@ -48,14 +48,15 @@ Touch comes first: most Wear OS watches give apps no buttons.
 | Ball, Strike, Foul, In play | Tap that corner: top left, top right, bottom left, bottom right |
 | Out on a ball in play | That corner again, while it says `Out` |
 | Undo | The button at the bottom edge |
-| Menu | Swipe up, or turn the crown |
+| Menu | Swipe up, turn the crown, or tap the arrow at the bottom |
 | Answer a prompt | Its button. Swipe right for "not yet" |
 | Close the app | Swipe right |
-| At bat | `Previous`, `Next`, and `Take the field` |
+| At bat | Left half `Previous`, right half `Next`, and `Take the field` at the bottom |
 
 **Menu:** `We're batting`, `Hit by pitch`, `Out, no pitch`, `Take off 1 pitch`
-(baseball), `New pitcher`, `New game` or `Reset game`, and `Unlink phone`. What
-can't be undone asks first.
+(baseball), `New pitcher`, `New game` or `Reset game`, and `Unlink phone`. At bat
+it starts with `Take the field` and `Undo` instead. What can't be undone asks
+first.
 
 **New pitcher:** linked, a list of up to eight players who can come in, best
 first, with what each has left. A pick counts at once, with or without signal.

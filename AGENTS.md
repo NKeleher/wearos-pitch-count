@@ -32,7 +32,7 @@ because the phone can't tell which one it's talking to. The screen need not.
 | --- | --- |
 | `core/` | The game's rules, the link, and `Mound.kt`: what the screen says, asks, and buzzes. Plain Kotlin: never import `android.*` or `androidx.*`, so its tests run in seconds. |
 | `scripts/record-games.mjs` | Records the games `RecordedGamesTest` replays. Needs Node and a `pebble-pitch-count` checkout beside this one. |
-| `app/` | Draws what `Mound` says (`MoundScreen.kt`), turns fingers into corners (`Touch.kt`), and holds storage, the vibrator, and Android's lifecycle. No rules here. |
+| `app/` | Draws what `Mound` says (`MoundScreen.kt`, `AtBatScreen.kt`, `MenuScreen.kt`), turns fingers into corners (`Touch.kt`), and holds storage, the vibrator, and Android's lifecycle. No rules here. |
 | `.claude/skills/` | Google's Android skills. Don't edit them: update with `android skills add --agent=claude-code --project=. <name>`. |
 
 There is one screen and a menu. No dependency injection, database, or navigation
