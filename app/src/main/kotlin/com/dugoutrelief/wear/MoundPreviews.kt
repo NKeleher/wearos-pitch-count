@@ -121,6 +121,18 @@ private fun GameEnded() = Show(limit.copy(prompt = Prompt.ENDED))
 
 @WatchPreviews
 @Composable
+private fun ResetGame() = Show(playing.copy(prompt = Prompt.RESET))
+
+@WatchPreviews
+@Composable
+private fun NewPitcher() = Show(playing.copy(prompt = Prompt.PITCHER))
+
+@WatchPreviews
+@Composable
+private fun UnlinkPhone() = Show(playing.copy(prompt = Prompt.UNLINK))
+
+@WatchPreviews
+@Composable
 private fun Batting() = Show(playing.copy(batting = true, outs = 0, ballsStrikes = "0-0"))
 
 @WatchPreviews
