@@ -113,6 +113,14 @@ private fun ThreeOuts() = Show(playing.copy(prompt = Prompt.INNING, outs = 3, ba
 
 @WatchPreviews
 @Composable
+private fun NewGame() = Show(playing.copy(prompt = Prompt.NEW_GAME))
+
+@WatchPreviews
+@Composable
+private fun GameEnded() = Show(limit.copy(prompt = Prompt.ENDED))
+
+@WatchPreviews
+@Composable
 private fun Batting() = Show(playing.copy(batting = true, outs = 0, ballsStrikes = "0-0"))
 
 @WatchPreviews

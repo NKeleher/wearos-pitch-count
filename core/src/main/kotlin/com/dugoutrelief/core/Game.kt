@@ -129,8 +129,8 @@ class Game(
     private fun load() {
         val saved =
             try {
-                json.decodeFromString<Saved>(store[KEY] ?: return)
-            } catch (_: IllegalArgumentException) {
+                json.decodeFromString<Saved>(store[KEY] ?: return).also { parseBands(it.pitcher.bandsRaw) }
+            } catch (_: RuntimeException) {
                 return // not one of ours: start fresh
             }
         play = saved.play
