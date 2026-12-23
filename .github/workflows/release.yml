@@ -11,6 +11,8 @@ permissions:
 
 jobs:
   bundle:
+    # Holds the upload key, and waits for a person to approve each run.
+    environment: play
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -18,6 +20,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      # CI has checked everything on main.
+      - name: Check the tag is on main
+        run: git merge-base --is-ancestor HEAD origin/main
 
       - name: Check the tag is the app's version
         run: grep -qF "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts
@@ -39,16 +46,11 @@ jobs:
         with:
           just-version: "1.59.0"
 
-      - name: Install the Android CLI and SDK
-        run: |
-          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.local/bin:$PATH"
-          android --no-metrics --sdk="$ANDROID_HOME" sdk install platforms/android-37.2
-          android --no-metrics --sdk="$ANDROID_HOME" sdk install build-tools/37.0.0
-
-      - name: Tests, lint, build and previews
-        run: just check
+      # The runner's own tool: no unpinned installer runs before signing.
+      - name: Install the Android SDK
+        run: >-
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "platforms;android-37.2" "build-tools;37.0.0" < <(yes)
 
       - name: Build and sign
         env:

@@ -44,9 +44,13 @@ This one links to dugoutrelief.com, so use a team you don't mind testing with.
    keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
    ```
 
-3. In this repo's settings, under Secrets and variables, Actions, add
-   `UPLOAD_KEYSTORE_BASE64` (the file as base64, on one line) and
-   `UPLOAD_KEYSTORE_PASSWORD`.
+3. In this repo's settings, under Environments, make one named `play`:
+   - Required reviewers: you. Each release then waits for your approval before it
+     gets the key.
+   - Deployment branches and tags: only tags matching `v*`.
+   - Environment secrets: `UPLOAD_KEYSTORE_BASE64` (the file as base64, on one
+     line) and `UPLOAD_KEYSTORE_PASSWORD`. Never add them as repository secrets,
+     which any workflow here could read.
 4. In Play Console, create the app, and accept Play App Signing. Google then
    holds the key coaches' watches check, and a lost upload key can be replaced.
 5. Fill in the listing and forms from [`store/LISTING.md`](store/LISTING.md).
@@ -56,7 +60,7 @@ This one links to dugoutrelief.com, so use a team you don't mind testing with.
 1. In `app/build.gradle.kts`, set `versionName` and add 1 to `versionCode`. Play
    refuses a code it has seen.
 2. Merge that, then tag it: `git tag v0.1.0`, and push the tag.
-3. The Release workflow leaves `app-release` on its run page. Unzip it and
+3. Approve the Release workflow. It leaves `app-release` on its run page. Unzip it and
    upload `app-release.aab` in Play Console: internal testing, then closed, then
    production.
 4. For the first closed release, turn on Wear OS under Test and release,
