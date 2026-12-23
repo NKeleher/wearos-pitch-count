@@ -6,6 +6,8 @@ activity = "1.13.1"
 composeUi = "1.13.1"
 wearCompose = "1.7.2"
 junit = "4.13.2"
+lifecycle = "2.11.1"
+robolectric = "4.18.1"
 serialization = "1.13.0"
 coroutines = "1.11.0"
 okhttp = "5.5.1"
@@ -17,6 +19,11 @@ wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation",
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling", version.ref = "composeUi" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview", version.ref = "composeUi" }
 wear-tooling-preview = { module = "androidx.wear:wear-tooling-preview", version = "1.0.0" }
+compose-foundation = { module = "androidx.compose.foundation:foundation", version.ref = "composeUi" }
+lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4", version.ref = "composeUi" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "composeUi" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 junit = { module = "junit:junit", version.ref = "junit" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }

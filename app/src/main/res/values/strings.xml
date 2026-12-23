@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Dugout Relief</string>
-    <string name="tagline">Pitch counts on your wrist</string>
 </resources>

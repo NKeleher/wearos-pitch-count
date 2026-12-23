@@ -46,6 +46,7 @@ Touch comes first: most Wear OS watches give apps no buttons.
 | Action | How |
 | --- | --- |
 | Ball, Strike, Foul, In play | Tap that corner: top left, top right, bottom left, bottom right |
+| Out on a ball in play | That corner again, while it says `Out` |
 | Undo | The button at the bottom edge |
 | Menu | Swipe up, or turn the crown |
 | Answer a prompt | Its button. Swipe right for "not yet" |
@@ -80,8 +81,6 @@ Limits and rest days come from Dugout Relief. The watch never decides them.
   launcher.
 - The screen stays on while fielding, and lets go after 3 minutes without a
   pitch.
-- The switch in Dugout Relief that turns taps off does nothing here: taps are
-  the only way to count.
 
 ## What passes over the link
 
