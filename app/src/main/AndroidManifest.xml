@@ -5,6 +5,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Google asks for it of an app that stays up when the watch dims. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- The count on the watch face. Counting works without it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

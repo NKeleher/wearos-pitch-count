@@ -30,7 +30,8 @@ This one links to dugoutrelief.com, so use a team you don't mind testing with.
 | The Back button, if there is one | It closes the menu first, then the app |
 | Phone in the bag, watch on Wi-Fi or its own signal | Pitches reach Dugout Relief |
 | Walk out of range for an inning, then back | Every pitch arrives |
-| A 2-hour game | Note the battery before and after. Over 30 points is too much: shorten the 3 minutes the screen stays on. |
+| Wait for the screen to dim, then tap a corner | The pitch counts. If it only wakes the watch, note how often that happens in a game. |
+| A 2-hour game | Note the battery before and after. Over 30 points is too much: shorten the minute the screen stays on. |
 
 ## 2. Once: the account and the key
 

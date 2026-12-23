@@ -537,15 +537,15 @@ class MoundTest {
         }
 
     @Test
-    fun `the screen stays on while fielding, for three minutes`() =
+    fun `the screen stays on while fielding, for a minute`() =
         runTest {
             open()
             assertTrue(shown.awake)
-            advanceTimeBy(2 * 60_000)
+            advanceTimeBy(40_000)
             taps(Pitch.BALL)
-            advanceTimeBy(2 * 60_000)
+            advanceTimeBy(40_000)
             assertTrue("since the last pitch", shown.awake)
-            advanceTimeBy(61_000)
+            advanceTimeBy(21_000)
             assertFalse(shown.awake)
             taps(Pitch.BALL)
             assertTrue(shown.awake)

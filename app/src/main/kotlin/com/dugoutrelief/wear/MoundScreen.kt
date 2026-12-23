@@ -182,8 +182,9 @@ fun DrawScope.arc(
     start: Float,
     sweep: Float,
     wide: Float,
+    fromEdge: Dp = RING_INSET,
 ) {
-    val inset = RING_INSET.toPx() + wide / 2
+    val inset = fromEdge.toPx() + wide / 2
     drawArc(
         color,
         start,

@@ -1,6 +1,7 @@
 package com.dugoutrelief.wear
 
 import androidx.compose.runtime.Composable
+import androidx.wear.compose.foundation.AmbientMode
 import com.dugoutrelief.core.Act
 import com.dugoutrelief.core.AtBat
 import com.dugoutrelief.core.Menu
@@ -219,13 +220,22 @@ private fun Pitchers() =
         ),
     )
 
-@WatchPreviews
-@Composable
-private fun Dimmed() = Theme { DimmedScreen(playing) }
+private val dimmed = AmbientMode.Ambient(isBurnInProtectionRequired = true, isLowBitAmbientSupported = false)
 
 @WatchPreviews
 @Composable
-private fun DimmedAtBat() = Theme { DimmedScreen(batting.copy(noSignal = true, status = "No signal")) }
+private fun Dimmed() = Theme { DimmedScreen(playing, dimmed) }
+
+@WatchPreviews
+@Composable
+private fun DimmedAtBat() = Theme { DimmedScreen(batting.copy(noSignal = true, status = "No signal"), dimmed) }
+
+@WatchPreviews
+@Composable
+private fun DimmedFewColors() =
+    Theme {
+        DimmedScreen(playing, AmbientMode.Ambient(isBurnInProtectionRequired = false, isLowBitAmbientSupported = true))
+    }
 
 @WatchPreviews
 @Composable

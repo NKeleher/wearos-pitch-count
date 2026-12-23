@@ -80,8 +80,7 @@ Limits and rest days come from Dugout Relief. The watch never decides them.
 - A red ring at the limit instead of a red backlight.
 - The count on the watch face while a game is on, instead of a line in the
   launcher.
-- The screen stays on while fielding, and lets go after 3 minutes without a
-  pitch.
+- The screen stays on while fielding, and lets go after a minute without a pitch.
 
 ## What passes over the link
 
