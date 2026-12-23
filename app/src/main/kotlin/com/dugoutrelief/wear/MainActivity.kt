@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalAmbientModeManager provides ambient) {
                 val dimmed = ambient?.currentAmbientMode as? AmbientMode.Ambient
                 LaunchedEffect(dimmed != null) { mound.dimmed(dimmed != null) }
-                ambient?.AmbientTickEffect { mound.tick() }
+                ambient?.AmbientTickEffect { app.tick() }
                 Theme {
                     if (dimmed != null) {
                         DimmedScreen(shown, dimmed)
@@ -91,12 +91,14 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         registerReceiver(interruptions, IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED), RECEIVER_NOT_EXPORTED)
         sayMuted()
+        SendJob.cancel(this)
         mound.front(true)
     }
 
     override fun onStop() {
         unregisterReceiver(interruptions)
         mound.front(false)
+        if (mound.unsent) SendJob.schedule(this)
         super.onStop()
     }
 }

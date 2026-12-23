@@ -2,12 +2,16 @@ package com.dugoutrelief.wear
 
 import android.Manifest
 import android.app.NotificationManager
+import android.app.job.JobScheduler
+import android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
+import android.os.Looper
 import android.os.VibratorManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
 import com.dugoutrelief.core.Relay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,10 +24,22 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.IOException
+import java.time.Duration
 
 class OfflineApp : WatchApp() {
     override val dims = false
-    override val relay = Relay { _, _, _, _ -> throw IOException("offline") }
+    var online = false
+
+    /** The phone claims the code at once. */
+    override val relay =
+        Relay { method, path, _, _ ->
+            if (!online) throw IOException("offline")
+            when {
+                path == "links" -> """{"id":"1","token":"t","code":"12345678"}"""
+                method == "GET" -> """{"latest":0,"paired":true}"""
+                else -> """{"seq":1}"""
+            }
+        }
 }
 
 /** The app itself, with no signal. */
@@ -90,6 +106,32 @@ class AppTest {
         assertFalse(compose.activity.isFinishing)
         back()
         assertTrue(compose.activity.isFinishing)
+    }
+
+    @Test
+    fun `closed with pitches unsent, it sends them once there's a signal, and not if it's opened first`() {
+        val jobs = app.getSystemService(JobScheduler::class.java)
+        app.online = true
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4))
+            app.mound.shown.value.status == "Up to date"
+        }
+        val scenario = compose.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertEquals("nothing waiting", 0, jobs.allPendingJobs.size)
+
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        app.online = false
+        tapStrike()
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertTrue(
+            jobs.allPendingJobs
+                .single()
+                .requiredNetwork!!
+                .hasCapability(NET_CAPABILITY_INTERNET),
+        )
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        assertEquals(0, jobs.allPendingJobs.size)
     }
 
     private val app = RuntimeEnvironment.getApplication() as OfflineApp

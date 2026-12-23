@@ -162,6 +162,7 @@ class Link(
 
     private var kept = load()
     private var inFlight = false
+    private var sending: Job? = null
     private var retryMs = RETRY_FIRST_MS
     private var retryTimer: Job? = null
     private var listening: Job? = null
@@ -273,33 +274,45 @@ class Link(
                 changes = kept.changes,
             )
         inFlight = true
-        scope.launch {
-            try {
-                val posted = request<Posted>("POST", "links/$to/messages", token, SEND_MS, json.encodeToString(sent))
-                if (kept.id != to) return@launch // unlinked since: this was the old link's
-                inFlight = false
-                kept.lastPost = max(kept.lastPost, posted.seq)
-                if (sent.seq > kept.acked && sent.seq <= kept.seq) {
-                    kept.acked = sent.seq
-                    confirmed(sent.count)
-                }
-                retryMs = RETRY_FIRST_MS
-                state = State.OK
-                onChange(News.NONE)
-                sendLatest() // anything newer that came while this was on its way
-            } catch (e: IOException) {
-                if (kept.id != to) return@launch
-                inFlight = false
-                when {
-                    sent.seq <= kept.acked -> sendLatest() // discarded: only what came since
-                    gone(e) -> unlink()
-                    else -> {
-                        become(State.OFFLINE)
-                        scheduleRetry()
+        sending =
+            scope.launch {
+                try {
+                    val posted = request<Posted>("POST", "links/$to/messages", token, SEND_MS, json.encodeToString(sent))
+                    if (kept.id != to) return@launch // unlinked since: this was the old link's
+                    inFlight = false
+                    kept.lastPost = max(kept.lastPost, posted.seq)
+                    if (sent.seq > kept.acked && sent.seq <= kept.seq) {
+                        kept.acked = sent.seq
+                        confirmed(sent.count)
+                    }
+                    retryMs = RETRY_FIRST_MS
+                    state = State.OK
+                    onChange(News.NONE)
+                    sendLatest() // anything newer that came while this was on its way
+                } catch (e: IOException) {
+                    if (kept.id != to) return@launch
+                    inFlight = false
+                    when {
+                        sent.seq <= kept.acked -> sendLatest() // discarded: only what came since
+                        gone(e) -> unlink()
+                        else -> {
+                            become(State.OFFLINE)
+                            scheduleRetry()
+                        }
                     }
                 }
             }
+    }
+
+    /** Send until the relay has everything: true. Or until a try fails: false. */
+    suspend fun sendAll(): Boolean {
+        while (linked && waiting > 0) {
+            val had = kept.acked
+            sendLatest()
+            sending?.join()
+            if (kept.acked == had && !inFlight) return false
         }
+        return true
     }
 
     // What Dugout Relief says about the pitcher. It numbers pitchers as the watch
@@ -407,10 +420,12 @@ class Link(
         listening = if (on) scope.launch { while (true) delay(poll(POLL_WAIT_S)) } else null
     }
 
-    /** Ask once, without waiting: for a dimmed screen, about once a minute. */
-    fun check() {
+    /** Ask once, without waiting, and send: for a dimmed screen, about once a minute. Returns when that's done. */
+    suspend fun check() {
         if (listening?.isActive == true || kept.id.isEmpty()) return
         listening = scope.launch { poll(0) }
+        listening?.join()
+        sendAll()
     }
 
     /** One request. Returns how long to leave it before the next, in ms. */

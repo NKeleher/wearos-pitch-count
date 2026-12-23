@@ -623,11 +623,17 @@ class Mound(
         redraw()
     }
 
-    /** About once a minute while dimmed. */
-    fun tick() {
-        if (dim) link.check()
+    /** About once a minute while dimmed. Returns once it has heard and sent: the watch may sleep then. */
+    suspend fun tick() {
         redraw()
+        if (dim) link.check()
     }
+
+    /** Changes Dugout Relief doesn't have yet. */
+    val unsent get() = link.linked && link.waiting > 0
+
+    /** Send them, with the app closed. False: try again later. */
+    suspend fun sendAll() = link.sendAll()
 
     /** The watch's settings keep this from buzzing, or let it again. */
     fun muted(on: Boolean) {
