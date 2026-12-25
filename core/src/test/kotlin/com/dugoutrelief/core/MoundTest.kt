@@ -462,8 +462,7 @@ class MoundTest {
             assertTrue(shown.late)
             assertTrue("what waits comes before the time", shown.under.none { "min" in it })
 
-            // Dimmed, it looks when the watch lets it. Closed, it doesn't, and what passed isn't news.
-            mound.dimmed(true)
+            // Closed, it doesn't look, and what passed isn't news.
             buzzes.clear()
             mound.front(false)
             assertEquals(emptyList<String>(), said(8))
@@ -471,6 +470,29 @@ class MoundTest {
             assertEquals(emptyList<String>(), said(2))
             assertEquals(listOf("No new inning"), said(3))
             assertEquals("Stop 15 min", shown.time)
+        }
+
+    @Test
+    fun `dimmed, a time limit still buzzes, once`() =
+        runTest {
+            // The app asleep between the watch's ticks: only they look.
+            var time = 0L
+            mound = Mound(store, relay, backgroundScope, { time }) { buzzes += it }
+            mound.front(true)
+            settle()
+            relay.claim()
+            settle()
+            says(1, 10, more = ""","noNew":1200,"warnAt":"15"""")
+            mound.dimmed(true)
+            buzzes.clear()
+            time = 4 * 60_000L
+            mound.tick()
+            assertTrue(buzzes.isEmpty())
+            assertEquals("16 min", shown.time)
+            time += 61_000
+            repeat(2) { mound.tick() }
+            assertEquals(listOf(Haptics.TIME), buzzes)
+            assertEquals("15 min", shown.time)
         }
 
     @Test
