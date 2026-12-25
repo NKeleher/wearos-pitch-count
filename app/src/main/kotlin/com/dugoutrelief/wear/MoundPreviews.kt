@@ -29,6 +29,7 @@ internal val playing =
         inning = "Inn 3",
         status = "Up to date",
         noSignal = false,
+        linked = true,
         batting = false,
         atBat = null,
         menu = null,

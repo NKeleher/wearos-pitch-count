@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,36 +40,40 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.CurvedDirection
 import androidx.wear.compose.foundation.CurvedLayout
 import androidx.wear.compose.foundation.CurvedTextStyle
-import androidx.wear.compose.foundation.basicCurvedText
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SwipeToDismissBox
 import androidx.wear.compose.material3.Text
-import com.dugoutrelief.core.Mound
+import androidx.wear.compose.material3.curvedText
 import com.dugoutrelief.core.Pitch
 import com.dugoutrelief.core.Prompt
 import com.dugoutrelief.core.Sentence
 import com.dugoutrelief.core.Shown
 import com.dugoutrelief.core.Tone
+import kotlinx.coroutines.currentCoroutineContext
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 import com.dugoutrelief.core.Row as MenuRow
 
@@ -123,8 +128,7 @@ private fun Mound(
             } else {
                 Modifier.swipeUp(actions.openMenu).crown(actions.openMenu).taps { target ->
                     when {
-                        // At bat the button is over these two.
-                        target == Target.MENU -> if (counting) actions.openMenu()
+                        // At bat the button is over this one.
                         target == Target.UNDO -> if (counting) actions.undo()
                         counting -> actions.corner(target.pitch!!)
                         shown.atBat != null -> actions.step(if (target == Target.BALL || target == Target.FOUL) -1 else 1)
@@ -141,10 +145,11 @@ private fun Mound(
         } else {
             if (!shown.batting) Ring(shown)
             if (counting) Corners(shown, actions.corner)
-            Scoreboard(shown, unit)
+            Scoreboard(shown, unit, if (shown.cover == null) actions.openMenu else null)
             Below(shown, actions, unit)
         }
-        if (shown.cover == null) MenuHandle(counting, if (counting && !shown.atLimit) colors.muted else colors.background, actions.openMenu)
+        Announcer(shown, unit)
+        if (shown.cover == null) MenuHandle(if (counting && !shown.atLimit) colors.muted else colors.background)
     }
 }
 
@@ -227,15 +232,14 @@ fun CurvedWord(
     color: Color,
 ) {
     val below = angle < 180
-    val style =
-        CurvedTextStyle(MaterialTheme.typography.labelMedium.copy(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+    val style = CurvedTextStyle(type.label)
     CurvedLayout(
         Modifier.fillMaxSize().padding(RING_INSET + RING + 4.dp).clearAndSetSemantics {},
         anchor = angle,
         // Read left to right along the bottom too.
         angularDirection = if (below) CurvedDirection.Angular.CounterClockwise else CurvedDirection.Angular.Clockwise,
     ) {
-        basicCurvedText(word, style)
+        curvedText(word, color = color, style = style)
     }
 }
 
@@ -284,9 +288,10 @@ private fun BoxScope.Corners(
 private fun BoxScope.Scoreboard(
     shown: Shown,
     unit: Dp,
+    openMenu: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
-    Line(listOf(shown.name), unit * 76, 14.sp, colors.ink, Modifier.align(Alignment.TopCenter).offset(y = unit * 11), FontWeight.Bold)
+    Line(listOf(shown.name), unit * 76, type.label, colors.ink, Modifier.align(Alignment.TopCenter).offset(y = unit * 11))
     Row(
         Modifier.align(Alignment.TopCenter).offset(y = unit * 27).clearAndSetSemantics {
             contentDescription = "${shown.ballsStrikes.replace("-", " and ")}, ${shown.outs} out"
@@ -294,7 +299,7 @@ private fun BoxScope.Scoreboard(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(shown.ballsStrikes, color = colors.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(shown.ballsStrikes, color = colors.ink, style = type.label)
         repeat(3) { i ->
             Canvas(Modifier.size(8.dp)) {
                 if (i < shown.outs) {
@@ -313,8 +318,38 @@ private fun BoxScope.Scoreboard(
         } else {
             colors.ink
         }
-    BigNumber(shown.number, unit * 80, color, Modifier.align(Alignment.TopCenter).offset(y = unit * 33))
+    BigNumber(shown.number, unit * 80, color, Modifier.align(Alignment.TopCenter).offset(y = unit * 33).opensMenu(openMenu))
 }
+
+/** For TalkBack, which has no swipe up or crown to spare. A finger still counts here. */
+fun Modifier.opensMenu(openMenu: (() -> Unit)?) =
+    if (openMenu == null) {
+        this
+    } else {
+        semantics {
+            role = Role.Button
+            onClick("Menu") {
+                openMenu()
+                true
+            }
+        }
+    }
+
+/**
+ * Has TalkBack say each notice and prompt as it comes. They come and go in
+ * different places, and it only listens to a node that stays: this one. The
+ * words on the glass are hidden from it, so nothing is said twice.
+ */
+@Composable
+private fun BoxScope.Announcer(
+    shown: Shown,
+    unit: Dp,
+) = Box(
+    Modifier.align(Alignment.TopCenter).offset(y = unit * 112).size(unit * 110, unit * 21).semantics {
+        liveRegion = LiveRegionMode.Polite
+        text = AnnotatedString(shown.notice ?: shown.prompt?.title ?: "")
+    },
+)
 
 /** Sized by the screen, not the text setting: it's already as big as it can be. */
 @Composable
@@ -350,8 +385,8 @@ private fun BoxScope.Below(
 ) {
     val colors = MaterialTheme.colorScheme
     val cover = shown.cover
-    if (cover != null) return Ask(cover.title, cover.button, unit, actions.accept)
-    if (shown.batting) return Ask(shown.notice ?: "We're batting", "Take the field", unit, actions.takeField)
+    if (cover != null) return Ask(cover.title, true, cover.button, unit, actions.accept)
+    if (shown.batting) return Ask(shown.notice ?: "We're batting", shown.notice != null, "Take the field", unit, actions.takeField)
 
     // Two lines of what's next leave no room for the link's: trouble goes above
     // them, and "Up to date" goes without saying.
@@ -371,17 +406,24 @@ private fun BoxScope.Below(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Line(under, unit * 112, 12.sp, if (late || (two && shown.noSignal)) colors.warn else colors.muted)
+        Line(under, unit * 112, type.status, if (late || (two && shown.noSignal)) colors.warn else colors.muted)
         when {
-            shown.notice != null -> Line(listOf(shown.notice!!), unit * 110, 15.sp, colors.go, weight = FontWeight.Bold)
-            shown.prompt == Prompt.OUT -> OutCountdown(unit)
+            shown.notice != null ->
+                Line(
+                    listOf(shown.notice!!),
+                    unit * 110,
+                    type.sentence,
+                    colors.go,
+                    Modifier.clearAndSetSemantics {},
+                )
+            shown.prompt == Prompt.OUT -> OutCountdown(unit, shown.outMs)
             else -> Next(shown, unit)
         }
         if (!two) {
             Line(
                 listOf("${shown.inning} · ${shown.status}", if (shown.status == "Up to date") shown.inning else shown.status),
                 unit * 112,
-                12.sp,
+                type.status,
                 if (shown.noSignal) colors.warn else colors.muted,
             )
         }
@@ -400,7 +442,7 @@ private fun BoxScope.Below(
                 }
             }.padding(top = 29.dp),
         color = colors.ink,
-        fontSize = 12.sp,
+        style = type.status,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
     )
@@ -412,24 +454,30 @@ private fun Next(
     unit: Dp,
 ) {
     val color = if (shown.tone == Tone.GO) MaterialTheme.colorScheme.ink else shown.tone.color()
-    Line(shown.sentences.map(Sentence::first), unit * 101, 15.sp, color, weight = FontWeight.Bold)
+    Line(shown.sentences.map(Sentence::first), unit * 101, type.sentence, color)
     if (shown.sentences
             .first()
             .second
             .isNotEmpty()
     ) {
-        Line(shown.sentences.map(Sentence::second), unit * 116, 13.sp, color, weight = FontWeight.Bold)
+        Line(shown.sentences.map(Sentence::second), unit * 116, type.second, color)
     }
 }
 
 /** Out? and the time left to say so. An empty bar is "not out". */
 @Composable
-private fun OutCountdown(unit: Dp) {
+private fun OutCountdown(
+    unit: Dp,
+    ms: Long,
+) {
     val colors = MaterialTheme.colorScheme
-    Line(listOf("Out?"), unit * 101, 15.sp, colors.ink, weight = FontWeight.Bold)
+    Line(listOf("Out?"), unit * 101, type.sentence, colors.ink, Modifier.clearAndSetSemantics {})
     var left by remember { mutableFloatStateOf(1f) }
-    val shownLeft by animateFloatAsState(left, tween(Mound.OUT_MS.toInt(), easing = LinearEasing), label = "out")
-    LaunchedEffect(Unit) { left = 0f }
+    val shownLeft by animateFloatAsState(left, tween(ms.toInt(), easing = LinearEasing), label = "out")
+    LaunchedEffect(Unit) {
+        // With the watch's animations off it would jump to empty, which says "not out": leave it full.
+        if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor != 0f) left = 0f
+    }
     Canvas(Modifier.padding(vertical = 4.dp).size(unit * 60, 4.dp)) {
         drawRect(colors.track)
         drawRect(colors.go, size = Size(size.width * shownLeft, size.height))
@@ -440,17 +488,24 @@ private fun OutCountdown(unit: Dp) {
 @Composable
 private fun BoxScope.Ask(
     title: String,
+    announced: Boolean,
     button: String,
     unit: Dp,
     onClick: () -> Unit,
 ) {
     // Midway between the number and the button.
     Box(Modifier.align(Alignment.TopCenter).offset(y = unit * 112).height(unit * 21), contentAlignment = Alignment.Center) {
-        Line(listOf(title), unit * 130, 15.sp, MaterialTheme.colorScheme.ink, Modifier.wrapContentHeight(unbounded = true), FontWeight.Bold)
+        val said = if (announced) Modifier.clearAndSetSemantics {} else Modifier
+        Line(listOf(title), unit * 130, type.sentence, MaterialTheme.colorScheme.ink, said.wrapContentHeight(unbounded = true))
     }
     BottomButton(button, unit, onClick)
 }
 
+/**
+ * Not Material's EdgeButton: that one is narrower, and on a small watch "Take
+ * the field" would have to shrink from 17sp to about 11. This fills the glass
+ * from side to side.
+ */
 @Composable
 fun BottomButton(
     words: String,
@@ -467,57 +522,32 @@ fun BottomButton(
                 .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Line(listOf(words), unit * 120, 17.sp, MaterialTheme.colorScheme.onPrimary, Modifier.padding(top = unit * 16), FontWeight.Bold)
+            Line(listOf(words), unit * 120, type.button, MaterialTheme.colorScheme.onPrimary, Modifier.padding(top = unit * 16))
         }
     }
 }
 
-/** Says there's more below: swipe up. In the field [taps] tells a tap on it; over a button it needs its own. */
+/** Says there's more below: swipe up. Only for the eye. */
 @Composable
-private fun BoxScope.MenuHandle(
-    inField: Boolean,
-    color: Color,
-    onClick: () -> Unit,
-) {
-    val tap =
-        if (inField) {
-            Modifier.semantics {
-                role = Role.Button
-                onClick {
-                    onClick()
-                    true
-                }
-            }
-        } else {
-            Modifier.clickable(role = Role.Button, onClick = onClick)
-        }
-    Canvas(
-        Modifier
-            .align(Alignment.BottomCenter)
-            .size(UNDO_WIDTH, HANDLE_HEIGHT)
-            .semantics { contentDescription = "Menu" }
-            .then(tap),
-    ) {
+private fun BoxScope.MenuHandle(color: Color) =
+    Canvas(Modifier.align(Alignment.BottomCenter).size(UNDO_WIDTH, HANDLE_HEIGHT)) {
         val tip = Offset(center.x, size.height - 8.dp.toPx())
         for (side in listOf(-1, 1)) {
             drawLine(color, tip, tip + Offset(side * 6.dp.toPx(), 3.5.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
         }
     }
-}
 
 /** One line: the first of [wordings] that fits. */
 @Composable
 fun Line(
     wordings: List<String>,
     width: Dp,
-    size: TextUnit,
+    style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
-    weight: FontWeight = FontWeight.Medium,
 ) {
     if (wordings.last().isEmpty()) return
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.bodyMedium.copy(color = color, fontWeight = weight, fontSize = size, lineHeight = size * 1.15f)
     val room = with(LocalDensity.current) { width.toPx() }
 
     fun fits(
@@ -525,10 +555,15 @@ fun Line(
         style: TextStyle,
     ) = measurer.measure(words, style, maxLines = 1).size.width <= room
     // Every wording at full size, then smaller; at worst, the last one cut short.
+    val sizes =
+        listOf(1f, 0.87f, 0.72f).map {
+            val size = max(style.fontSize.value * it, SMALLEST)
+            style.copy(color = color, fontSize = size.sp, lineHeight = (size * 1.15f).sp)
+        }
     val (words, fitted) =
-        listOf(1f, 0.87f, 0.72f)
-            .map { style.copy(fontSize = size * it, lineHeight = size * it * 1.15f) }
-            .firstNotNullOfOrNull { s -> wordings.firstOrNull { fits(it, s) }?.let { it to s } }
-            ?: (wordings.last() to style.copy(fontSize = size * 0.72f))
+        sizes.firstNotNullOfOrNull { s -> wordings.firstOrNull { fits(it, s) }?.let { it to s } } ?: (wordings.last() to sizes.last())
     Text(words, modifier.widthIn(max = width), style = fitted, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
+
+/** Google's least for any words, in sp. */
+private const val SMALLEST = 10f

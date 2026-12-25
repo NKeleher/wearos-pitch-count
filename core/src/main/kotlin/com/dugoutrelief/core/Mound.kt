@@ -79,6 +79,8 @@ data class Shown(
     val inning: String,
     val status: String,
     val noSignal: Boolean,
+    /** Dugout Relief has claimed the code. */
+    val linked: Boolean,
     val batting: Boolean,
     val atBat: AtBat?,
     val menu: Menu?,
@@ -92,6 +94,8 @@ data class Shown(
     val glance: String?,
     /** When the game last changed, in ms. */
     val changedAt: Long,
+    /** How long Out? waits. */
+    val outMs: Long = Mound.OUT_MS,
 )
 
 /**
@@ -107,6 +111,8 @@ class Mound(
     relay: Relay,
     private val scope: CoroutineScope,
     private val now: () -> Long,
+    /** How long to leave up what takes itself away after this many ms: longer for a coach using TalkBack. */
+    private val patience: (Long) -> Long = { it },
     vibrate: (List<Long>) -> Unit,
 ) {
     private val game = Game(store, now)
@@ -115,6 +121,7 @@ class Mound(
 
     private var menu: Menu? = null
     private var prompt: Prompt? = null
+    private var outMs = OUT_MS
     private var notice: String? = null
     private var lit: Pitch? = null
     private var awake = false
@@ -305,6 +312,7 @@ class Mound(
             inning = "Inn ${game.inning()}",
             status = status(),
             noSignal = link.state == Link.State.OFFLINE,
+            linked = link.linked,
             batting = p.batting,
             atBat = atBat(),
             // Names may be turned off while the list is open.
@@ -315,6 +323,7 @@ class Mound(
             awake = awake && !p.batting,
             glance = glance(),
             changedAt = game.changedAt,
+            outMs = outMs,
         )
     }
 
@@ -339,13 +348,16 @@ class Mound(
         prompt = p
         timers["prompt"]?.cancel()
         // No answer to Out? in time: not an out.
-        if (p == Prompt.OUT) later("prompt", OUT_MS) { prompt = null }
+        if (p == Prompt.OUT) {
+            outMs = patience(OUT_MS)
+            later("prompt", outMs) { prompt = null }
+        }
         redraw()
     }
 
     private fun say(words: String) {
         notice = words
-        later("notice", 2000) { notice = null }
+        later("notice", patience(NOTICE_MS)) { notice = null }
         redraw()
     }
 
@@ -623,11 +635,17 @@ class Mound(
         redraw()
     }
 
-    /** About once a minute while dimmed. */
-    fun tick() {
-        if (dim) link.check()
+    /** About once a minute while dimmed. Returns once it has heard and sent: the watch may sleep then. */
+    suspend fun tick() {
         redraw()
+        if (dim) link.check()
     }
+
+    /** Changes Dugout Relief doesn't have yet. */
+    val unsent get() = link.linked && link.waiting > 0
+
+    /** Send them, with the app closed. False: try again later. */
+    suspend fun sendAll() = link.sendAll()
 
     /** The watch's settings keep this from buzzing, or let it again. */
     fun muted(on: Boolean) {
@@ -673,6 +691,8 @@ class Mound(
     companion object {
         /** How long Out? waits. */
         const val OUT_MS = 2500L
+
+        private const val NOTICE_MS = 2000L
 
         /** How long a corner stays lit. */
         const val LIT_MS = 120L

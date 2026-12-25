@@ -4,8 +4,10 @@
     <uses-feature android:name="android.hardware.type.watch" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To send once there's a signal, with the app closed. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Google asks for it of an app that stays up when the watch dims. -->
+    <!-- Dimmed, the watch stays up for the few seconds it takes to hear and send. Google also asks for it of any app that dims. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- The count on the watch face. Counting works without it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -17,7 +19,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:supportsRtl="true"
+        android:supportsRtl="false"
         android:theme="@style/App">
 
         <!-- Needs no phone app. -->
@@ -28,12 +30,18 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".SendJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
 </manifest>

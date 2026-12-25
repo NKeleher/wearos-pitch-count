@@ -2,28 +2,56 @@ package com.dugoutrelief.wear
 
 import android.Manifest
 import android.app.NotificationManager
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
+import android.os.Looper
+import android.os.VibrationAttributes
 import android.os.VibratorManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
+import com.dugoutrelief.core.Act
 import com.dugoutrelief.core.Relay
+import com.dugoutrelief.core.Row
+import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowPowerManager
 import java.io.IOException
+import java.time.Duration
 
 class OfflineApp : WatchApp() {
     override val dims = false
-    override val relay = Relay { _, _, _, _ -> throw IOException("offline") }
+    var online = false
+    var slowMs = 0L
+    val sent = mutableListOf<String>()
+
+    /** The phone claims the code at once. */
+    override val relay =
+        Relay { method, path, _, body ->
+            if (!online) throw IOException("offline")
+            delay(slowMs)
+            if (path.endsWith("/messages")) sent += body!!
+            when {
+                path == "links" -> """{"id":"1","token":"t","code":"12345678"}"""
+                method == "GET" -> """{"latest":0,"paired":true}"""
+                else -> """{"seq":1}"""
+            }
+        }
 }
 
 /** The app itself, with no signal. */
@@ -51,6 +79,11 @@ class AppTest {
         val app = RuntimeEnvironment.getApplication()
         val vibrator = shadowOf(app.getSystemService(VibratorManager::class.java).defaultVibrator)
         assertEquals(listOf(0L, 30L, 90L, 30L), vibrator.pattern.toList())
+        assertEquals(
+            "not touch feedback, which coaches turn off",
+            VibrationAttributes.USAGE_ALARM,
+            (vibrator.vibrationAttributesFromLastVibration as VibrationAttributes).usage,
+        )
 
         // Another process, reading what the first one saved.
         val again = OfflineApp().apply { attachForTest(app) }
@@ -92,6 +125,84 @@ class AppTest {
         assertTrue(compose.activity.isFinishing)
     }
 
+    private fun link() {
+        app.online = true
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4))
+            app.mound.shown.value.status == "Up to date"
+        }
+        app.sent.clear()
+    }
+
+    /** Linked, then one strike with no signal, then closed. */
+    private fun closeWithOneUnsent() {
+        link()
+        app.online = false
+        tapStrike()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+    }
+
+    /** Android runs the job: does it ask for another try? */
+    private fun runSendJob(): Boolean {
+        val service = Robolectric.buildService(SendJob::class.java).create().get()
+        assertTrue("still sending", service.onStartJob(Shadow.newInstanceOf(JobParameters::class.java)))
+        shadowOf(Looper.getMainLooper()).idle() // no time passes, so the app's own retry can't be what sends
+        assertTrue("finished", shadowOf(service).isJobFinished)
+        return shadowOf(service).isRescheduleNeeded
+    }
+
+    @Test
+    fun `the job sends what's left with the app closed, and asks for another try if it can't`() {
+        closeWithOneUnsent()
+        assertTrue("no signal: again later", runSendJob())
+        assertEquals(emptyList<String>(), app.sent)
+
+        app.online = true
+        assertFalse("all sent", runSendJob())
+        assertTrue(app.sent.single(), "\"count\":1," in app.sent.single())
+        assertFalse(app.mound.unsent)
+    }
+
+    @Test
+    fun `dimmed, the watch stays awake until a slow check has sent its pitches`() {
+        closeWithOneUnsent()
+        // Until the app's own retries are 30 s apart, so none sends it first.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(33))
+        app.online = true
+        app.slowMs = 8000
+        app.mound.dimmed(true)
+        app.tick()
+        val awake = ShadowPowerManager.getLatestWakeLock()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(12))
+        assertEquals("heard, still sending", emptyList<String>(), app.sent)
+        assertTrue(awake.isHeld)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
+        assertEquals(1, app.sent.size)
+        assertFalse(awake.isHeld)
+    }
+
+    @Test
+    fun `closed with pitches unsent, it sends them once there's a signal, and not if it's opened first`() {
+        val jobs = app.getSystemService(JobScheduler::class.java)
+        link()
+        val scenario = compose.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertEquals("nothing waiting", 0, jobs.allPendingJobs.size)
+
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        app.online = false
+        tapStrike()
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertTrue(
+            jobs.allPendingJobs
+                .single()
+                .requiredNetwork!!
+                .hasCapability(NET_CAPABILITY_INTERNET),
+        )
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        assertEquals(0, jobs.allPendingJobs.size)
+    }
+
     private val app = RuntimeEnvironment.getApplication() as OfflineApp
     private val onWatchFace
         get() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.map { shadowOf(it).contentText }
@@ -103,6 +214,51 @@ class AppTest {
         assertEquals(listOf("1 pitch"), onWatchFace)
         app.watchFace.show(null, 0)
         assertEquals(emptyList<String>(), onWatchFace)
+    }
+
+    @Test
+    fun `the watch face isn't told the same words twice, until its 6 hours need moving on`() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val now = System.currentTimeMillis()
+        val minute = 60 * 1000L
+
+        /** Told [count], after the last telling was wiped: is it back? */
+        fun told(
+            count: String,
+            at: Long,
+        ): Boolean {
+            app.getSystemService(NotificationManager::class.java).cancelAll()
+            app.watchFace.show(count, at)
+            return onWatchFace.isNotEmpty()
+        }
+        assertEquals(
+            listOf(true, false, true, true),
+            listOf(
+                told("1 pitch", now),
+                told("1 pitch", now + minute),
+                told("2 pitches", now + 2 * minute),
+                told(
+                    "2 pitches",
+                    now + 18 * minute,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `it asks to notify once, when there's a game to show`() {
+        fun asked() = shadowOf(compose.activity).lastRequestedPermission?.requestedPermissions?.toList()
+        tapStrike()
+        assertEquals("not at the first open, nor between pitches", null, asked())
+        compose.runOnUiThread {
+            app.mound.openMenu()
+            app.mound.choose(Row(Act.TURN, ""))
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), asked())
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        assertEquals("never again", null, asked())
     }
 
     @Test

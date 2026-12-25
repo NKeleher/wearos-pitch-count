@@ -16,9 +16,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.MaterialTheme
 import com.dugoutrelief.core.AtBat
 import com.dugoutrelief.core.Sentence
@@ -59,9 +57,14 @@ fun BoxScope.AtBatScreen(
         )
     }
     val top = Modifier.align(Alignment.TopCenter)
-    Line(listOf(atBat.name), unit * 76, 14.sp, colors.ink, top.offset(y = unit * 11), FontWeight.Bold)
+    Line(listOf(atBat.name), unit * 76, type.label, colors.ink, top.offset(y = unit * 11))
     // A batter's number in Relief Green: not a count. Their spot, in gray, when they have none.
-    BigNumber(atBat.number, unit * 64, if (atBat.uniform) colors.go else colors.muted, top.offset(y = unit * 19))
+    BigNumber(
+        atBat.number,
+        unit * 64,
+        if (atBat.uniform) colors.go else colors.muted,
+        top.offset(y = unit * 19).opensMenu(actions.openMenu),
+    )
     Column(
         top.offset(y = unit * 83).height(unit * 48),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -69,12 +72,12 @@ fun BoxScope.AtBatScreen(
     ) {
         val notice = shown.notice
         if (notice != null) {
-            Line(listOf(notice), unit * 120, 15.sp, colors.go, weight = FontWeight.Bold)
+            Line(listOf(notice), unit * 120, type.sentence, colors.go, Modifier.clearAndSetSemantics {})
         } else {
-            Line(atBat.next.map(Sentence::first), unit * 116, 15.sp, colors.ink, weight = FontWeight.Bold)
-            if (!shown.noSignal) Line(atBat.next.map(Sentence::second), unit * 130, 13.sp, colors.ink, weight = FontWeight.Bold)
+            Line(atBat.next.map(Sentence::first), unit * 116, type.sentence, colors.ink)
+            if (!shown.noSignal) Line(atBat.next.map(Sentence::second), unit * 130, type.second, colors.ink)
         }
-        if (shown.noSignal) Line(listOf(shown.status), unit * 130, 12.sp, colors.warn)
+        if (shown.noSignal) Line(listOf(shown.status), unit * 130, type.status, colors.warn)
     }
     BottomButton("Take the field", unit, actions.takeField)
 }

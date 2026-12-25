@@ -32,8 +32,8 @@ Color is never alone. Words, the ring, and a buzz say it too.
 - **Everything else:** Libre Franklin. Sentence 15sp, name, balls and strikes,
   and corner words 14sp, second line 13sp, status and `Undo` 12sp.
 - Text grows with the watch's setting, and must still fit at the biggest one.
-- Too wide: use the shorter wording, then step down a size. Cut with an ellipsis
-  only as a last resort.
+- Too wide: use the shorter wording, then step down a size, never below 10sp. Cut
+  with an ellipsis only as a last resort.
 
 ## The Mound, in the field
 
@@ -54,8 +54,9 @@ Color is never alone. Words, the ring, and a buzz say it too.
   along the ring, in `muted`.
 - **Center:** a dead spot about 24dp across, where the four meet.
 - **Undo:** a 48dp target in the ring's opening. It wins over the corners.
-- **Menu:** a small arrow at the very bottom edge says to swipe up. A tap on it
-  opens the menu too, so it never undoes a pitch by mistake.
+- **Menu:** a small arrow at the very bottom edge says to swipe up. It isn't a
+  button: there's no room for a second 48dp one beside `Undo`. A tap on it does
+  nothing, so it never undoes a pitch by mistake.
 - **Status:** `Inn 3 · Up to date` above `Undo`. When the sentence needs two
   lines, they take its place, and trouble (`No signal`, `12 waiting`) moves
   under the count. Trouble always shows.
@@ -69,7 +70,8 @@ Color is never alone. Words, the ring, and a buzz say it too.
 - Only one finger counts at a time.
 - Swiping right closes the app, the menu, or a prompt.
 - Swiping up 40dp opens the menu, from anywhere but a prompt. So does turning the
-  crown or bezel about two clicks: a sleeve that nudges it opens nothing.
+  crown or bezel about two clicks: a sleeve that nudges it opens nothing. With
+  TalkBack, the big number opens it.
 
 ## Prompts and notices
 
@@ -92,6 +94,9 @@ next pitch, which means safe, and so does waiting.
 
 Notices (`#7 pitching`, `Inning 2`, `Nothing to undo`) last 2 s.
 
+TalkBack says each notice and prompt as it comes. With it on, notices and `Out?`
+last 10 s, and longer still if the watch's accessibility settings ask for it.
+
 ## At bat
 
 The batter's number in `go`, so it isn't read as a pitch count, with who's on
@@ -106,7 +111,8 @@ from Dugout Relief, it shows the pitcher's count in `muted` and `We're batting`.
 
 A scrolling list that turns with the crown. It opens at the top, or on
 `New pitcher` when the sentence says `Change pitchers`. At bat it has `Undo`,
-since `Take the field` covers the one on the Mound.
+since `Take the field` covers the one on the Mound. It shows the time at the top.
+The Mound has no room for it.
 
 ## Dimmed
 
@@ -124,12 +130,15 @@ a minute after the last pitch or touch.
 
 While a game is on, the diamond mark sits on the watch face, one tap from the
 count. Its words are `#12: 18 of 85`: numbers, never names. It goes when the game
-does, or 6 hours after the last change. The app asks to send notifications once,
-the first time it's opened, and works the same without them.
+does, or 6 hours after the last change. The app asks to send notifications once:
+when it's linked, or at the first change of sides if it isn't. It works the same
+without them.
 
 ## Haptics
 
-Same timings as Pebble, in milliseconds. A new one stops the one before.
+Same timings as Pebble, in milliseconds. A new one stops the one before. All are
+marked as alarms: Android takes a short unmarked buzz for touch feedback, and a
+watch with that turned off would count a ball without a buzz.
 
 | Event | Pattern |
 | --- | --- |
@@ -148,4 +157,5 @@ warning.
 ## Motion
 
 A corner lights for 120 ms, and the bar on `Out?` runs for 2.5 s. Nothing decorative, and nothing that delays the next
-tap. With animations off in the watch's settings, states change at once.
+tap. With animations off in the watch's settings, states change at once, and
+the bar stays full until time is up.

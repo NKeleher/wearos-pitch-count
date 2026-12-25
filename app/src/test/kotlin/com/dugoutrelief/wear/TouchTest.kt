@@ -4,8 +4,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -177,6 +180,23 @@ class TouchTest {
         shown.value = playing.copy(prompt = Prompt.OUT)
         compose.onNodeWithContentDescription("Out").performSemanticsAction(SemanticsActions.OnClick)
         expect(Pitch.IN_PLAY)
+        compose.onNodeWithText("18").performSemanticsAction(SemanticsActions.OnClick)
+        expect("menu")
+    }
+
+    @Test
+    fun `TalkBack hears each notice and prompt once, from one place that stays`() {
+        val spot = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        val id = compose.onNode(spot).fetchSemanticsNode().id
+        for (state in listOf(playing, playing.copy(batting = true), batting)) {
+            shown.value = state.copy(notice = "Nothing to undo")
+            compose.onNodeWithText("Nothing to undo").assert(spot)
+        }
+        shown.value = playing.copy(prompt = Prompt.OUT)
+        compose.onNodeWithText("Out?").assert(spot)
+        assertEquals(id, compose.onNode(spot).fetchSemanticsNode().id)
+        shown.value = playing.copy(prompt = Prompt.INNING)
+        compose.onNodeWithText("Three outs").assert(spot)
     }
 
     @Test
@@ -214,8 +234,9 @@ class TouchTest {
         swipe(40, 40, Offset(0f, 60f))
         swipe(40, 140, Offset(60f, -50f))
         expect()
+        // The arrow only says so. A tap on it must not undo a pitch either.
         tap(96, 188)
-        expect("menu")
+        expect()
         tap(96, 178)
         expect("undo")
     }
@@ -231,14 +252,16 @@ class TouchTest {
         tap(96, 160)
         expect("field")
         tap(96, 188)
-        expect("menu")
+        expect("field")
         // From the button too, which it doesn't press.
         swipe(96, 180, Offset(0f, -45f))
         expect("menu")
-        for (label in listOf("Previous", "Next", "Menu")) {
+        for (label in listOf("Previous", "Next")) {
             compose.onNodeWithContentDescription(label).performSemanticsAction(SemanticsActions.OnClick)
         }
-        expect(-1, 1, "menu")
+        expect(-1, 1)
+        compose.onNodeWithText("7").performSemanticsAction(SemanticsActions.OnClick)
+        expect("menu")
     }
 
     @Test

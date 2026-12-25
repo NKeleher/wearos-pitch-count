@@ -3,10 +3,12 @@ package com.dugoutrelief.core
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.job
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -735,4 +737,25 @@ class LinkTest {
     private companion object {
         const val ARMS = "7/85/0/21:1,36:2;4/75/12/21:1"
     }
+
+    @Test
+    fun `with the app closed, it sends until the relay has everything`() =
+        runTest {
+            linked()
+            offline()
+            link.listen(false)
+            repeat(3) { pitch() }
+            assertFalse("no signal: try again later", link.sendAll())
+            assertEquals(3, link.waiting)
+            relay.online = true
+            val asked = relay.asked.size
+            val done = async { link.sendAll() }
+            runCurrent()
+            game.pitch(Pitch.STRIKE)
+            link.changed()
+            assertTrue(done.await())
+            assertEquals("and what came while it was sending", 0, link.waiting)
+            assertTrue("nothing left to send", link.sendAll())
+            assertTrue("it only sends", relay.asked.drop(asked).isEmpty())
+        }
 }
