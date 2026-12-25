@@ -104,7 +104,17 @@ data class Shown(
     val time: String? = null,
     /** [notice] in fewer words, where it doesn't fit. */
     val noticeShort: String? = null,
-)
+) {
+    /** [time] in fewer words. */
+    val timeShort: String? get() = time?.replace("Last inning ·", "Last ·")
+
+    /** The score and the time on one line, longest first. Empty with neither. */
+    val game: List<String>
+        get() = listOf(time, timeShort).map { listOfNotNull(score, it).joinToString(" · ") }.filter { it.isNotEmpty() }.distinct()
+
+    /** A time limit's warning in the fewest words, "15 min left"; null for any other notice. */
+    val noticeLeast: String? get() = noticeShort?.let { "${it.substringAfter(" in ")} left" }
+}
 
 /**
  * The Mound: one huge number, the pitcher's count (innings in softball), the

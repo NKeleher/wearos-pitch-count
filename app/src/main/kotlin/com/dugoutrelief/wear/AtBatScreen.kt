@@ -72,10 +72,17 @@ fun BoxScope.AtBatScreen(
         verticalArrangement = Arrangement.Center,
     ) {
         val notice = shown.notice
-        val game = listOfNotNull(shown.score, shown.time)
+        val game = shown.game
         val bigText = LocalDensity.current.fontScale > 1.1f // no room for three lines
         if (notice != null) {
-            Line(listOfNotNull(notice, shown.noticeShort), unit * 120, type.sentence, colors.go, Modifier.clearAndSetSemantics {})
+            Line(
+                listOfNotNull(notice, shown.noticeShort),
+                unit * 120,
+                type.sentence,
+                colors.go,
+                Modifier.clearAndSetSemantics {},
+                shown.noticeLeast,
+            )
         } else {
             Line(atBat.next.map(Sentence::first), unit * 116, type.sentence, colors.ink)
             if (!shown.noSignal &&
@@ -86,7 +93,7 @@ fun BoxScope.AtBatScreen(
         }
         if (shown.noSignal) Line(listOf(shown.status), unit * 130, type.status, colors.warn)
         if (notice == null && game.isNotEmpty() && !(shown.noSignal && bigText)) {
-            Line(listOf(game.joinToString(" · ")), unit * 130, type.status, colors.muted)
+            Line(game, unit * 130, type.status, colors.muted, least = shown.timeShort)
         }
     }
     BottomButton("Take the field", unit, actions.takeField)

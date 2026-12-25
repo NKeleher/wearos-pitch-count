@@ -105,7 +105,7 @@ fun timeLeft(
     val left = "${ceil((at - now) / 60_000.0).toInt()} min"
     val all =
         when {
-            on -> listOf("$words in $left", "$left left")
+            on -> listOf("$words in $left", if (at == stop) "Stop in $left" else "No new in $left")
             stop != null -> listOf("Time's up")
             else -> listOf(words)
         }
@@ -114,12 +114,11 @@ fun timeLeft(
         if (t > was && t <= now && t > past) due = all
     }
     return TimeLeft(
-        if (!on) {
-            all.first()
-        } else if (at == stop) {
-            "Stop $left"
-        } else {
-            left
+        when {
+            !on -> if (stop != null) all.first() else "Last inning"
+            past > 0 -> "Last inning · $left" // and says so until the stop
+            at == stop -> "Stop $left"
+            else -> left
         },
         due,
     )

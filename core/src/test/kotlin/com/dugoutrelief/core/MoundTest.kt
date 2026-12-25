@@ -469,7 +469,8 @@ class MoundTest {
             mound.front(true)
             assertEquals(emptyList<String>(), said(2))
             assertEquals(listOf("No new inning"), said(3))
-            assertEquals("Stop 15 min", shown.time)
+            assertEquals("Last inning · 15 min", shown.time)
+            assertEquals(listOf("Last inning · 15 min", "Last · 15 min"), shown.game)
         }
 
     @Test

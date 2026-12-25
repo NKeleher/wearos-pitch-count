@@ -100,9 +100,10 @@ class GameTest {
             m: Int,
         ) = timeLeft(l, at(m), at(m))?.show
         assertEquals("105 min", shows(both, 0))
-        assertEquals("Stop 15 min", shows(both, 105))
+        assertEquals("Last inning · 15 min", shows(both, 105))
+        assertEquals("Stop 15 min", shows(limits(null, 60), 45))
         assertEquals("Time's up", shows(both, 121))
-        assertEquals("No new inning", shows(limits(1, null), 9))
+        assertEquals("Last inning", shows(limits(1, null), 9))
         assertEquals(null, shows("", 0))
     }
 

@@ -250,19 +250,19 @@ private fun TimeNoSignal() = Show(limit.timed().copy(noSignal = true, status = "
 
 @WatchPreviews
 @Composable
-private fun TimeWarning() = Show(playing.timed("15 min").copy(notice = "No new inning in 15 min", noticeShort = "15 min left"))
+private fun TimeWarning() = Show(playing.timed("15 min").copy(notice = "No new inning in 15 min", noticeShort = "No new in 15 min"))
 
 @WatchPreviews
 @Composable
-private fun BattingScoreAndTime() = Show(playing.timed("Stop 15 min").copy(batting = true, outs = 0, ballsStrikes = "0-0"))
+private fun BattingScoreAndTime() = Show(playing.timed("Last inning · 15 min").copy(batting = true, outs = 0, ballsStrikes = "0-0"))
 
 @WatchPreviews
 @Composable
-private fun AtBatScoreAndTime() = Show(batting.timed("Stop 15 min"))
+private fun AtBatScoreAndTime() = Show(batting.timed("Last inning · 15 min"))
 
 @WatchPreviews
 @Composable
-private fun AtBatTimeNoSignal() = Show(batting.timed("No new inning").copy(noSignal = true, status = "No signal"))
+private fun AtBatTimeNoSignal() = Show(batting.timed("Last inning").copy(noSignal = true, status = "No signal"))
 
 @WatchPreviews
 @Composable
@@ -270,7 +270,7 @@ private fun DimmedScoreAndTime() = Theme { DimmedScreen(playing.timed(), dimmed)
 
 @WatchPreviews
 @Composable
-private fun DimmedAtBatScoreAndTime() = Theme { DimmedScreen(batting.timed("Stop 15 min"), dimmed) }
+private fun DimmedAtBatScoreAndTime() = Theme { DimmedScreen(batting.timed("Last inning · 15 min"), dimmed) }
 
 private val dimmed = AmbientMode.Ambient(isBurnInProtectionRequired = true, isLowBitAmbientSupported = false)
 

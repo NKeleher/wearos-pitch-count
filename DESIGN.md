@@ -96,7 +96,7 @@ down. The same corner twice is in play, then out. Any other corner counts the
 next pitch, which means safe, and so does waiting.
 
 Notices (`#7 pitching`, `Inning 2`, `Us 3-5`, `Nothing to undo`) last 2 s. A time
-limit's is `No new inning in 15 min`, or `15 min left` where that doesn't fit.
+limit's is `No new inning in 15 min`, or `No new in 15 min` where that doesn't fit.
 
 TalkBack says each notice and prompt as it comes. With it on, notices and `Out?`
 last 10 s, and longer still if the watch's accessibility settings ask for it.

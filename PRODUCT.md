@@ -38,7 +38,7 @@ it comes, and never type a count into Dugout Relief afterward.
   and shown as `Us 3-5` in place of `Up to date`. Undo takes one back. No
   innings, no players, and gone with the game.
 - **Time left:** with a time limit set in Dugout Relief, the line under the count
-  adds `22 min`, or `Stop 12 min` once no new inning can start. The watch buzzes
+  adds `22 min`, or `Last inning · 12 min` once no new inning can start. The watch buzzes
   as a limit comes near, on its own clock, so it works with no signal. The app
   must be open; a dimmed screen will do.
 - **No signal:** every change is saved at once and sent when the connection is
