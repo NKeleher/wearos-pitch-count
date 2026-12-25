@@ -272,6 +272,10 @@ private fun DimmedScoreAndTime() = Theme { DimmedScreen(playing.timed(), dimmed)
 @Composable
 private fun DimmedAtBatScoreAndTime() = Theme { DimmedScreen(batting.timed("Last inning · 15 min"), dimmed) }
 
+@WatchPreviews
+@Composable
+private fun DimmedTimeAtTheLimit() = Theme { DimmedScreen(limit.timed("Last inning · 15 min"), dimmed) }
+
 private val dimmed = AmbientMode.Ambient(isBurnInProtectionRequired = true, isLowBitAmbientSupported = false)
 
 @WatchPreviews

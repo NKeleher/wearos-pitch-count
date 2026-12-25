@@ -351,7 +351,7 @@ class Mound(
             late = waiting().isNotEmpty(),
             score = score(),
             time = time(),
-            noticeShort = noticeShort,
+            noticeShort = noticeShort.takeIf { notice != null },
         )
     }
 

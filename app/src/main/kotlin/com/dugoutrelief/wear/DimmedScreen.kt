@@ -53,7 +53,7 @@ fun DimmedScreen(
         Line(
             when {
                 shown.batting -> listOf(listOfNotNull("Batting", shown.time).joinToString(" · "), shown.time ?: "Batting")
-                shown.atLimit -> listOf("At the limit")
+                shown.atLimit -> listOf("At the limit", "Limit").map { listOfNotNull(it, shown.timeShort).joinToString(" · ") }
                 else -> shown.under.takeLast(1)
             },
             unit * 130,

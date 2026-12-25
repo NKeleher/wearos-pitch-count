@@ -335,10 +335,13 @@ class Link(
         var news = News.NONE
         live = b.live
         kept.names = if (live) b.names else ""
-        kept.limits =
-            if (live && (b.noNew != null || b.stop != null)) "${b.noNew ?: ""},${b.stop ?: ""},${b.warnAt}" else ""
         val mine = game.pitcher.number
         val theirs = b.pitcherNo ?: mine
+        // From before a new game here, the last one's limits: the next message has this one's.
+        if (!live || theirs >= mine) {
+            kept.limits =
+                if (live && (b.noNew != null || b.stop != null)) "${b.noNew ?: ""},${b.stop ?: ""},${b.warnAt}" else ""
+        }
         val sport = if (b.sport == "softball") Sport.SOFTBALL else Sport.BASEBALL
         val softball = sport == Sport.SOFTBALL
         val total = b.total

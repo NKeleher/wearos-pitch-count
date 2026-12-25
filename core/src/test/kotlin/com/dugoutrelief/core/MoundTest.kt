@@ -457,6 +457,7 @@ class MoundTest {
             assertEquals(listOf("No new inning in 15 min"), said(8))
             assertEquals(listOf(Haptics.TIME), buzzes)
             assertTrue(shown.noSignal)
+            assertNull("gone with the notice", shown.noticeShort)
             assertFalse("nothing waits to be sent", shown.late)
             taps(Pitch.BALL)
             assertTrue(shown.late)

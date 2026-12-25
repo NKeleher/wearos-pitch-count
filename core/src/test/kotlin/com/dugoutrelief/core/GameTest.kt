@@ -19,6 +19,25 @@ class GameTest {
     private fun now() = game.atBat() to game.inning()
 
     @Test
+    fun `a run alone is a game under way, and theirs says we fielded`() {
+        game.newGame(true)
+        assertFalse(game.inProgress())
+        game.run()
+        assertTrue(game.inProgress())
+        game.endFielding()
+        game.takeField()
+        assertEquals(2, game.play.inning)
+
+        // Taken back, we're batting first: inning 1 is next.
+        game.newGame(true)
+        game.run()
+        game.undo()
+        game.endFielding()
+        game.takeField()
+        assertEquals(1, game.play.inning)
+    }
+
+    @Test
     fun `runs for whoever is at bat, undone, kept through a pick, and from Dugout Relief`() {
         game.newGame(true)
         assertEquals("0-0", game.score())

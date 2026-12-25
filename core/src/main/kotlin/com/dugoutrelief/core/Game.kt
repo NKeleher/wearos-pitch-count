@@ -305,8 +305,9 @@ class Game(
         if (play.batting) return
         pushUndo()
         play.batting = true
-        // Batting first, before a pitch or an out, isn't fielding: inning 1 is next.
-        if (play.outs > 0) play.fieldedYet = true
+        // Batting first, before a pitch, an out or a run of theirs, isn't
+        // fielding: inning 1 is next.
+        if (play.outs > 0 || play.them > 0) play.fieldedYet = true
         // Softball's page goes by its schedule: it says when we bat first.
         if (!play.fieldedYet && pitcher.sport == Sport.BASEBALL) away = true
         play.outs = 0
@@ -460,7 +461,8 @@ class Game(
     }
 
     /** A count, an out or an inning is in play: worth a "New game?". */
-    fun inProgress() = play.count > 0 || play.inningsPitched > 0 || play.inning > 1 || play.outs > 0 || play.batting
+    fun inProgress() =
+        play.count > 0 || play.inningsPitched > 0 || play.inning > 1 || play.outs > 0 || play.batting || play.us + play.them > 0
 
     fun undo(): Boolean {
         val back = undoStack.lastOrNull() ?: return false

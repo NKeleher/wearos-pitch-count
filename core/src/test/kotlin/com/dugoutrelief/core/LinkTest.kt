@@ -671,6 +671,13 @@ class LinkTest {
             says(score("2-2", ""","stop":1800000900"""))
             says(over(1))
             assertEquals("", link.limits)
+
+            // Sent before a new game here: the last one's limits stay gone.
+            says(score("2-2", ""","stop":1800000900"""))
+            game.newGame(false)
+            link.newGame()
+            says(score("2-2", ""","stop":1800000900"""))
+            assertEquals("", link.limits)
         }
 
     @Test
