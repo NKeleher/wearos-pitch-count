@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
-const COMMIT = "4aae615f74d0675ac15fd6bb0f7183cf9618d7dd"; // 1.5.0
+const COMMIT = "febbb0802764f59c785450f61a7be4bfd58f4816"; // 1.5.0
 const GAMES = 300;
 const STEPS = 120;
 const OUT = new URL("../core/src/test/resources/recorded-games.jsonl.gz", import.meta.url);
