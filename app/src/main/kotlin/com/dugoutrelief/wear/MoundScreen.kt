@@ -385,8 +385,19 @@ private fun BoxScope.Below(
 ) {
     val colors = MaterialTheme.colorScheme
     val cover = shown.cover
-    if (cover != null) return Ask(cover.title, true, cover.button, unit, actions.accept)
-    if (shown.batting) return Ask(shown.notice ?: "We're batting", shown.notice != null, "Take the field", unit, actions.takeField)
+    if (cover != null) return Ask(listOf(cover.title), true, cover.button, unit, actions.accept)
+    if (shown.batting) {
+        val batting = shown.game.ifEmpty { listOf("We're batting") }
+        val notice = listOfNotNull(shown.notice, shown.noticeShort)
+        return Ask(
+            notice.ifEmpty { batting },
+            shown.notice != null,
+            "Take the field",
+            unit,
+            actions.takeField,
+            shown.noticeLeast ?: shown.timeShort,
+        )
+    }
 
     // Two lines of what's next leave no room for the link's: trouble goes above
     // them, and "Up to date" goes without saying.
@@ -399,7 +410,7 @@ private fun BoxScope.Below(
                         .second
                         .isNotEmpty()
             )
-    val late = shown.noSignal && shown.under.size > 1
+    val late = shown.noSignal && shown.late
     val under = if (two && !late && (shown.noSignal || shown.under == listOf(""))) listOf(shown.status) else shown.under
     Column(
         Modifier.align(Alignment.TopCenter).offset(y = unit * 109).height(unit * 55),
@@ -410,11 +421,12 @@ private fun BoxScope.Below(
         when {
             shown.notice != null ->
                 Line(
-                    listOf(shown.notice!!),
+                    listOfNotNull(shown.notice, shown.noticeShort),
                     unit * 110,
                     type.sentence,
                     colors.go,
                     Modifier.clearAndSetSemantics {},
+                    shown.noticeLeast,
                 )
             shown.prompt == Prompt.OUT -> OutCountdown(unit, shown.outMs)
             else -> Next(shown, unit)
@@ -487,16 +499,17 @@ private fun OutCountdown(
 /** A question or a state, and one button that fills the bottom of the glass. */
 @Composable
 private fun BoxScope.Ask(
-    title: String,
+    title: List<String>,
     announced: Boolean,
     button: String,
     unit: Dp,
     onClick: () -> Unit,
+    least: String? = null,
 ) {
     // Midway between the number and the button.
     Box(Modifier.align(Alignment.TopCenter).offset(y = unit * 112).height(unit * 21), contentAlignment = Alignment.Center) {
         val said = if (announced) Modifier.clearAndSetSemantics {} else Modifier
-        Line(listOf(title), unit * 130, type.sentence, MaterialTheme.colorScheme.ink, said.wrapContentHeight(unbounded = true))
+        Line(title, unit * 130, type.sentence, MaterialTheme.colorScheme.ink, said.wrapContentHeight(unbounded = true), least)
     }
     BottomButton(button, unit, onClick)
 }
@@ -545,6 +558,8 @@ fun Line(
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
+    /** For the largest text: said only when no wording fits at any size. */
+    least: String? = null,
 ) {
     if (wordings.last().isEmpty()) return
     val measurer = rememberTextMeasurer()
@@ -561,7 +576,8 @@ fun Line(
             style.copy(color = color, fontSize = size.sp, lineHeight = (size * 1.15f).sp)
         }
     val (words, fitted) =
-        sizes.firstNotNullOfOrNull { s -> wordings.firstOrNull { fits(it, s) }?.let { it to s } } ?: (wordings.last() to sizes.last())
+        sizes.firstNotNullOfOrNull { s -> wordings.firstOrNull { fits(it, s) }?.let { it to s } }
+            ?: ((least ?: wordings.last()) to (sizes.firstOrNull { fits(least ?: wordings.last(), it) } ?: sizes.last()))
     Text(words, modifier.widthIn(max = width), style = fitted, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 

@@ -48,6 +48,7 @@ class Haptics(
         val UNDO = listOf<Long>(30, 60, 30, 60, 30)
         val NEAR = listOf<Long>(80, 120, 80)
         val BAND = listOf<Long>(300, 150, 300)
+        val TIME = listOf<Long>(100, 100, 100, 100, 400)
         val LIMIT = listOf<Long>(500, 200, 500, 200, 500)
     }
 }

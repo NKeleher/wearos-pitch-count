@@ -100,6 +100,7 @@ private fun NoSignal() =
             number = "104",
             status = "No signal",
             noSignal = true,
+            late = true,
             under = listOf("of 85 · 12 waiting, last sent 14m ago", "12 waiting, 14m ago", "of 85 · 12 waiting", "12 waiting"),
         ),
     )
@@ -191,6 +192,7 @@ private val menu =
         "Menu",
         listOf(
             Row(Act.TURN, "We're batting"),
+            Row(Act.RUN, "They scored"),
             Row(Act.HIT_BY_PITCH, "Hit by pitch"),
             Row(Act.OUT, "Out, no pitch"),
             Row(Act.MINUS, "Take off 1 pitch"),
@@ -206,7 +208,7 @@ private fun MenuTop() = Show(playing.copy(menu = menu))
 
 @WatchPreviews
 @Composable
-private fun MenuAtPitcher() = Show(limit.copy(menu = menu.copy(at = 4)))
+private fun MenuAtPitcher() = Show(limit.copy(menu = menu.copy(at = 5)))
 
 @WatchPreviews
 @Composable
@@ -220,6 +222,59 @@ private fun Pitchers() =
                 ),
         ),
     )
+
+// The widest each gets.
+private fun Shown.timed(time: String = "105 min") =
+    copy(
+        status = "Us 12-10",
+        score = "Us 12-10",
+        time = time,
+        under = listOf("${under.first()} · $time", time),
+    )
+
+@WatchPreviews
+@Composable
+private fun ScoreAndTime() = Show(playing.timed())
+
+@WatchPreviews
+@Composable
+private fun SoftballHardStop() = Show(playing.copy(under = listOf("of 6 innings")).timed("Stop 15 min"))
+
+@WatchPreviews
+@Composable
+private fun TimeAtTheLimit() = Show(limit.timed())
+
+@WatchPreviews
+@Composable
+private fun TimeNoSignal() = Show(limit.timed().copy(noSignal = true, status = "No signal"))
+
+@WatchPreviews
+@Composable
+private fun TimeWarning() = Show(playing.timed("15 min").copy(notice = "No new inning in 15 min", noticeShort = "No new in 15 min"))
+
+@WatchPreviews
+@Composable
+private fun BattingScoreAndTime() = Show(playing.timed("Last inning · 15 min").copy(batting = true, outs = 0, ballsStrikes = "0-0"))
+
+@WatchPreviews
+@Composable
+private fun AtBatScoreAndTime() = Show(batting.timed("Last inning · 15 min"))
+
+@WatchPreviews
+@Composable
+private fun AtBatTimeNoSignal() = Show(batting.timed("Last inning").copy(noSignal = true, status = "No signal"))
+
+@WatchPreviews
+@Composable
+private fun DimmedScoreAndTime() = Theme { DimmedScreen(playing.timed(), dimmed) }
+
+@WatchPreviews
+@Composable
+private fun DimmedAtBatScoreAndTime() = Theme { DimmedScreen(batting.timed("Last inning · 15 min"), dimmed) }
+
+@WatchPreviews
+@Composable
+private fun DimmedTimeAtTheLimit() = Theme { DimmedScreen(limit.timed("Last inning · 15 min"), dimmed) }
 
 private val dimmed = AmbientMode.Ambient(isBurnInProtectionRequired = true, isLowBitAmbientSupported = false)
 

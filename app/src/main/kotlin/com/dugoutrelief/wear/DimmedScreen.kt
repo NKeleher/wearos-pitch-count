@@ -52,8 +52,8 @@ fun DimmedScreen(
         BigNumber(up?.number ?: shown.number, unit * 80, Color.White, top.offset(y = unit * 33), outline)
         Line(
             when {
-                shown.batting -> listOf("Batting")
-                shown.atLimit -> listOf("At the limit")
+                shown.batting -> listOf(listOfNotNull("Batting", shown.time).joinToString(" · "), shown.time ?: "Batting")
+                shown.atLimit -> listOf("At the limit", "Limit").map { listOfNotNull(it, shown.timeShort).joinToString(" · ") }
                 else -> shown.under.takeLast(1)
             },
             unit * 130,
@@ -62,7 +62,10 @@ fun DimmedScreen(
             top.offset(y = unit * 116),
         )
         Line(
-            listOf(if (shown.noSignal) "${shown.inning} · ${shown.status}" else shown.inning, shown.status),
+            listOf(
+                listOfNotNull(shown.inning, if (shown.noSignal) shown.status else shown.score).joinToString(" · "),
+                if (shown.noSignal) shown.status else shown.inning,
+            ),
             unit * 120,
             type.status,
             words,

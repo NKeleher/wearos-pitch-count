@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
-const COMMIT = "6764610604d9cecab75e8f934a28c130d7a2f95a"; // 1.4.0
+const COMMIT = "10ae07200991f4e518cf30bea64d79e6a1eb74f1"; // 1.5.0
 const GAMES = 300;
 const STEPS = 120;
 const OUT = new URL("../core/src/test/resources/recorded-games.jsonl.gz", import.meta.url);
@@ -57,6 +57,8 @@ const OPS = {
 	out: [6, () => []],
 	endFielding: [5, () => []],
 	takeField: [7, () => []],
+	run: [4, () => []],
+	adoptScore: [2, () => [`${int(0, 12)}-${int(0, 12)}`]],
 	minusOne: [2, () => []],
 	undo: [10, () => []],
 	// Undo until there's nothing left: how far back it goes.
@@ -87,7 +89,7 @@ function state(result) {
 		[p.count, p.batterFirst, p.balls, p.strikes, p.outs, p.inning, p.inningsPitched, p.batterOpen, p.pitchedThisInning, p.batting, p.fieldedYet, p.up, p.batted].join(","),
 		[pr.name, pr.limit, pr.number, pr.sport, pr.bands.map((b) => `${b.pitch}:${b.days}`).join(",")].join(";"),
 		game.batters.join(","),
-		[game.inning(), game.atBat(), game.headline(), game.lastInning(), game.restDays(p.batterFirst), game.nextBand(p.count)?.pitch ?? 0].join(";"),
+		[game.inning(), game.atBat(), game.score(), game.headline(), game.lastInning(), game.restDays(p.batterFirst), game.nextBand(p.count)?.pitch ?? 0].join(";"),
 		[game.inProgress(), game.atLimit(), game.bandCrossedMidBatter(), game.changedAt > 0].map(Number).join(""),
 	].join("|");
 }

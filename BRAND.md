@@ -26,6 +26,7 @@ Direct, calm, and honest. Coach to coach, in words you'd say at the fence.
 | Softball limit | Inning quota reached | At the limit / Finish the inning |
 | Ball in play | Record defensive out? | Out? |
 | No signal | Sync error: 3 pending events | 3 waiting, last sent 4m ago |
+| Time running out | TIME WARNING: 15:00 | No new inning in 15 min / Hard stop in 5 min |
 | New pitcher | Substitution confirmed | #7 pitching |
 
 ## Words
@@ -34,6 +35,7 @@ Direct, calm, and honest. Coach to coach, in words you'd say at the fence.
 | --- | --- | --- |
 | The connection | link, linked, Not linked, Unlink phone | sync, pair |
 | All is well | Up to date | Synced, Connected |
+| The score | Us 3-5, We scored, They scored | Home, Away, Runs |
 | Connection down | No signal | Offline |
 | No game | No game under way | No game in progress |
 | Days off | rest day, rest days | days of rest |

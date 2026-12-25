@@ -380,7 +380,10 @@ class MoundTest {
         runTest {
             open()
             mound.openMenu()
-            assertEquals(listOf("We're batting", "Hit by pitch", "Out, no pitch", "Take off 1 pitch", "New pitcher", "New game"), rows())
+            assertEquals(
+                listOf("We're batting", "They scored", "Hit by pitch", "Out, no pitch", "Take off 1 pitch", "New pitcher", "New game"),
+                rows(),
+            )
             taps(Pitch.BALL)
             assertEquals("the corners are under it", "0", shown.number)
             choose("Take off 1 pitch")
@@ -408,6 +411,93 @@ class MoundTest {
         }
 
     @Test
+    fun `runs from the menu, said and not felt`() =
+        runTest {
+            linked()
+            says(1, 10)
+            assertNull(shown.score)
+            buzzes.clear()
+            choose("They scored")
+            assertEquals(listOf("Us 0-1", "Us 0-1"), listOf(shown.notice, shown.status))
+            choose("We're batting")
+            choose("We scored")
+            assertEquals("Us 1-1", shown.score)
+            assertTrue(buzzes.isEmpty())
+            choose("Undo")
+            assertEquals("Us 0-1", shown.score)
+            assertEquals("0-1", relay.posts.last()("score"))
+            relay.online = false
+            settle()
+            assertEquals("trouble comes first", "No signal", shown.status)
+        }
+
+    @Test
+    fun `the time left, and a buzz as a limit comes near, with no signal too`() =
+        runTest {
+            linked()
+            // No new inning in 20 minutes, the hard stop in 35.
+            says(1, 10, more = ""","noNew":1200,"stop":2100,"warnAt":"15,5"""")
+            assertEquals("20 min", shown.time)
+            assertEquals("of 85 · 20 min", shown.under.first())
+            assertEquals("20 min", shown.under.last())
+            assertFalse(shown.late)
+            relay.online = false
+            buzzes.clear()
+
+            // What it says at each buzz.
+            fun TestScope.said(minutes: Int): List<String> {
+                val out = mutableListOf<String>()
+                repeat(minutes * 60) {
+                    val felt = buzzes.size
+                    advanceTimeBy(1000)
+                    if (buzzes.size > felt) out += "${shown.notice}"
+                }
+                return out
+            }
+            assertEquals(listOf("No new inning in 15 min"), said(8))
+            assertEquals(listOf(Haptics.TIME), buzzes)
+            assertTrue(shown.noSignal)
+            assertNull("gone with the notice", shown.noticeShort)
+            assertFalse("nothing waits to be sent", shown.late)
+            taps(Pitch.BALL)
+            assertTrue(shown.late)
+            assertTrue("what waits comes before the time", shown.under.none { "min" in it })
+
+            // Closed, it doesn't look, and what passed isn't news.
+            buzzes.clear()
+            mound.front(false)
+            assertEquals(emptyList<String>(), said(8))
+            mound.front(true)
+            assertEquals(emptyList<String>(), said(2))
+            assertEquals(listOf("No new inning"), said(3))
+            assertEquals("Last inning · 15 min", shown.time)
+            assertEquals(listOf("Last inning · 15 min", "Last · 15 min"), shown.game)
+        }
+
+    @Test
+    fun `dimmed, a time limit still buzzes, once`() =
+        runTest {
+            // The app asleep between the watch's ticks: only they look.
+            var time = 0L
+            mound = Mound(store, relay, backgroundScope, { time }) { buzzes += it }
+            mound.front(true)
+            settle()
+            relay.claim()
+            settle()
+            says(1, 10, more = ""","noNew":1200,"warnAt":"15"""")
+            mound.dimmed(true)
+            buzzes.clear()
+            time = 4 * 60_000L
+            mound.tick()
+            assertTrue(buzzes.isEmpty())
+            assertEquals("16 min", shown.time)
+            time += 61_000
+            repeat(2) { mound.tick() }
+            assertEquals(listOf(Haptics.TIME), buzzes)
+            assertEquals("15 min", shown.time)
+        }
+
+    @Test
     fun `batting by mistake is undone from the menu`() =
         runTest {
             open()
@@ -416,7 +506,7 @@ class MoundTest {
             choose("We're batting")
             assertTrue(shown.batting)
             mound.openMenu()
-            assertEquals(listOf("Take the field", "Undo"), rows().take(2))
+            assertEquals(listOf("Take the field", "We scored", "Undo"), rows().take(3))
             choose("Undo")
             assertFalse(shown.batting)
             assertEquals(listOf("Inn 1", 1, "1"), listOf(shown.inning, shown.outs, shown.number))

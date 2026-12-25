@@ -634,6 +634,53 @@ class LinkTest {
         }
 
     @Test
+    fun `runs go both ways, quietly, and the time limits come from the phone`() =
+        runTest {
+            linked()
+
+            fun score(
+                score: String,
+                more: String = "",
+            ) = page(1, 20, more = ""","play":"1/0/0/0/0","score":"$score"$more""")
+            says(score("0-0"))
+            game.run()
+            did()
+            assertEquals("1-0", last()("score"))
+            news.clear()
+            says(score("1-2", ""","noNew":1800000000,"warnAt":"30,15,5""""))
+            assertEquals("1-2", game.score())
+            assertEquals("seen, not said", emptyList<News>(), news)
+            assertEquals("1800000000,,30,15,5", link.limits)
+            open()
+            assertEquals("kept through a restart", "1800000000,,30,15,5", link.limits)
+            says(page(1, 20, more = ""","play":"1/0/0/0/0","stop":1800000900,"warnAt":"""""))
+            assertEquals(",1800000900,", link.limits)
+            assertEquals("a page that sends no score changes nothing", "1-2", game.score())
+
+            // A run with no signal outlasts what the page said before it had it.
+            offline()
+            game.run()
+            link.changed()
+            relay.page(score("1-2"))
+            online()
+            assertEquals("2-2", game.score())
+            assertEquals("2-2", last()("score"))
+
+            says(score("2-2"))
+            assertEquals("", link.limits)
+            says(score("2-2", ""","stop":1800000900"""))
+            says(over(1))
+            assertEquals("", link.limits)
+
+            // Sent before a new game here: the last one's limits stay gone.
+            says(score("2-2", ""","stop":1800000900"""))
+            game.newGame(false)
+            link.newGame()
+            says(score("2-2", ""","stop":1800000900"""))
+            assertEquals("", link.limits)
+        }
+
+    @Test
     fun `softball, an inning begun there with an out in it is the one we're in`() =
         runTest {
             linked()

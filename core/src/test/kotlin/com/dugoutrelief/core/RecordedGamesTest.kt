@@ -57,6 +57,8 @@ class RecordedGamesTest {
             "out" -> game.out().ordinal
             "endFielding" -> none(game.endFielding())
             "takeField" -> none(game.takeField())
+            "run" -> none(game.run())
+            "adoptScore" -> none(game.adoptScore(a[0].content))
             "minusOne" -> yes(game.minusOne())
             "undo" -> yes(game.undo())
             "undoAll" -> generateSequence { game.undo().takeIf { it } }.count()
@@ -98,6 +100,7 @@ class RecordedGamesTest {
             listOf(
                 game.inning(),
                 game.atBat(),
+                game.score(),
                 game.headline(),
                 game.lastInning(),
                 game.restDays(p.batterFirst),
