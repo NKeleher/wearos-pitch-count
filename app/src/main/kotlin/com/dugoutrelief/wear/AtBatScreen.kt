@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -71,13 +72,22 @@ fun BoxScope.AtBatScreen(
         verticalArrangement = Arrangement.Center,
     ) {
         val notice = shown.notice
+        val game = listOfNotNull(shown.score, shown.time)
+        val bigText = LocalDensity.current.fontScale > 1.1f // no room for three lines
         if (notice != null) {
-            Line(listOf(notice), unit * 120, type.sentence, colors.go, Modifier.clearAndSetSemantics {})
+            Line(listOfNotNull(notice, shown.noticeShort), unit * 120, type.sentence, colors.go, Modifier.clearAndSetSemantics {})
         } else {
             Line(atBat.next.map(Sentence::first), unit * 116, type.sentence, colors.ink)
-            if (!shown.noSignal) Line(atBat.next.map(Sentence::second), unit * 130, type.second, colors.ink)
+            if (!shown.noSignal &&
+                !(game.isNotEmpty() && bigText)
+            ) {
+                Line(atBat.next.map(Sentence::second), unit * 130, type.second, colors.ink)
+            }
         }
         if (shown.noSignal) Line(listOf(shown.status), unit * 130, type.status, colors.warn)
+        if (notice == null && game.isNotEmpty() && !(shown.noSignal && bigText)) {
+            Line(listOf(game.joinToString(" · ")), unit * 130, type.status, colors.muted)
+        }
     }
     BottomButton("Take the field", unit, actions.takeField)
 }

@@ -34,6 +34,13 @@ it comes, and never type a count into Dugout Relief afterward.
   on the phone and the watch, and either can change them. Dugout Relief wins a
   clash, but no pitch counted on the watch is lost to one. Extra innings start
   on the phone.
+- **Score:** a run for whoever is at bat, added from the menu or on the phone,
+  and shown as `Us 3-5` in place of `Up to date`. Undo takes one back. No
+  innings, no players, and gone with the game.
+- **Time left:** with a time limit set in Dugout Relief, the line under the count
+  adds `22 min`, or `Stop 12 min` once no new inning can start. The watch buzzes
+  as a limit comes near, on its own clock, so it works with no signal. The app
+  must be open; a dimmed screen will do.
 - **No signal:** every change is saved at once and sent when the connection is
   back, even with the app closed.
 - **Not linked:** it still counts pitches, balls, strikes, outs, and innings.
@@ -53,10 +60,10 @@ Touch comes first: most Wear OS watches give apps no buttons.
 | Close the app | Swipe right |
 | At bat | Left half `Previous`, right half `Next`, and `Take the field` at the bottom |
 
-**Menu:** `We're batting`, `Hit by pitch`, `Out, no pitch`, `Take off 1 pitch`
-(baseball), `New pitcher`, `New game` or `Reset game`, and `Unlink phone`. At bat
-it starts with `Take the field` and `Undo` instead. What can't be undone asks
-first.
+**Menu:** `We're batting`, `They scored`, `Hit by pitch`, `Out, no pitch`, `Take
+off 1 pitch` (baseball), `New pitcher`, `New game` or `Reset game`, and `Unlink
+phone`. At bat it starts with `Take the field`, `We scored`, and `Undo` instead.
+What can't be undone asks first.
 
 **New pitcher:** linked, a list of up to eight players who can come in, best
 first, with what each has left. A pick counts at once, with or without signal.
@@ -85,13 +92,13 @@ Limits and rest days come from Dugout Relief. The watch never decides them.
 ## What passes over the link
 
 Uniform numbers, counts, limits, rest days, who can come in, the batting order,
-and the at-bat. No rosters or accounts. Short names (`Hank`, `Sam H.`) only if
-the team's owner turns them on.
+the at-bat, the score, and the game's time limits. No rosters or accounts. Short
+names (`Hank`, `Sam H.`) only if the team's owner turns them on.
 
 ## Not doing
 
-Lineups, rosters, season stats, live scorekeeping, messages to parents, or an
-account on the watch. It doesn't judge who should pitch.
+Lineups, rosters, season stats, scorekeeping past the runs, messages to parents,
+or an account on the watch. It doesn't judge who should pitch.
 
 Later, maybe: a tile, a complication, and extra hardware buttons.
 

@@ -25,7 +25,7 @@ enum class Prompt(
 }
 
 /** What a line of the menu does. */
-enum class Act { TURN, UNDO, HIT_BY_PITCH, OUT, MINUS, PITCHER, PHONE, NEW, RESET, UNLINK, PICK }
+enum class Act { TURN, RUN, UNDO, HIT_BY_PITCH, OUT, MINUS, PITCHER, PHONE, NEW, RESET, UNLINK, PICK }
 
 /** [arm]: for [Act.PICK], who comes in, as Dugout Relief said it. */
 data class Row(
@@ -72,7 +72,7 @@ data class Shown(
     /** Of the ring and the sentence. */
     val tone: Tone,
     val atLimit: Boolean,
-    /** Under the number: "of 85", and what hasn't been sent. */
+    /** Under the number: "of 85", and what hasn't been sent, or else the time left. */
     val under: List<String>,
     /** What comes next. */
     val sentences: List<Sentence>,
@@ -96,6 +96,14 @@ data class Shown(
     val changedAt: Long,
     /** How long Out? waits. */
     val outMs: Long = Mound.OUT_MS,
+    /** [under] says what hasn't been sent. */
+    val late: Boolean = false,
+    /** "Us 3-5"; null until someone scores. */
+    val score: String? = null,
+    /** "22 min", when this game has a time limit. */
+    val time: String? = null,
+    /** [notice] in fewer words, where it doesn't fit. */
+    val noticeShort: String? = null,
 )
 
 /**
@@ -123,6 +131,7 @@ class Mound(
     private var prompt: Prompt? = null
     private var outMs = OUT_MS
     private var notice: String? = null
+    private var noticeShort: String? = null
     private var lit: Pitch? = null
     private var awake = false
     private var inFront = false
@@ -130,6 +139,7 @@ class Mound(
     private var muted = false
     private val timers = mutableMapOf<String, Job>()
     private var limited = game.atLimit() // at the limit when last drawn
+    private var looked = now() // when the time limits were last checked: what was due by then isn't news
 
     private val state = MutableStateFlow(look())
     val shown: StateFlow<Shown> = state.asStateFlow()
@@ -242,8 +252,12 @@ class Mound(
             link.state == Link.State.WAITING -> "Connecting"
             link.waiting > 0 -> "Sending"
             muted -> "Vibration off"
-            else -> "Up to date"
+            else -> score() ?: "Up to date"
         }
+
+    private fun score() = game.score().takeIf { it != "0-0" }?.let { "Us $it" }
+
+    private fun time() = timeLeft(link.limits, 0, now())?.show
 
     // What hasn't reached Dugout Relief, longest first: "3 waiting, last sent
     // 4m ago". Said when the link is down, or a change has been on its way for a
@@ -260,7 +274,7 @@ class Mound(
     }
 
     // "of 85", and what Dugout Relief has when it's behind: how old that is
-    // matters more than "of 85", which the ring also shows.
+    // matters more than "of 85", which the ring also shows. All well, the time left.
     private fun under(): List<String> {
         val limit = game.pitcher.limit
         val of =
@@ -269,11 +283,11 @@ class Mound(
                 game.pitcher.sport == Sport.SOFTBALL -> "of $limit innings"
                 else -> "of $limit"
             }
-        val late = waiting()
+        val more = waiting().ifEmpty { listOfNotNull(time()) }
         return when {
-            late.isEmpty() -> listOf(of)
-            of.isEmpty() -> late
-            else -> listOf("$of · ${late.first()}") + late.dropLast(1) + "$of · ${late.last()}" + late.last()
+            more.isEmpty() -> listOf(of)
+            of.isEmpty() -> more
+            else -> listOf("$of · ${more.first()}") + more.dropLast(1) + "$of · ${more.last()}" + more.last()
         }
     }
 
@@ -324,6 +338,10 @@ class Mound(
             glance = glance(),
             changedAt = game.changedAt,
             outMs = outMs,
+            late = waiting().isNotEmpty(),
+            score = score(),
+            time = time(),
+            noticeShort = noticeShort,
         )
     }
 
@@ -355,8 +373,12 @@ class Mound(
         redraw()
     }
 
-    private fun say(words: String) {
+    private fun say(
+        words: String,
+        short: String? = null,
+    ) {
         notice = words
+        noticeShort = short
         later("notice", patience(NOTICE_MS)) { notice = null }
         redraw()
     }
@@ -407,6 +429,13 @@ class Mound(
     private fun out() {
         haptics.tick(Pitch.FOUL)
         finish(game.out())
+    }
+
+    /** Said, not felt: a buzz means a pitch or a warning. */
+    private fun run() {
+        game.run()
+        finish()
+        say("Us ${game.score()}")
     }
 
     /** Undo and Take off 1 pitch: nothing to take back is said, not felt. */
@@ -513,9 +542,11 @@ class Mound(
         ) = rows.add(Row(act, label))
         if (p.batting) {
             row(Act.TURN, "Take the field")
+            row(Act.RUN, "We scored")
             row(Act.UNDO, "Undo") // in the field it's on the Mound
         } else {
             row(Act.TURN, "We're batting")
+            row(Act.RUN, "They scored")
             row(Act.HIT_BY_PITCH, "Hit by pitch")
             row(Act.OUT, "Out, no pitch")
         }
@@ -579,6 +610,7 @@ class Mound(
         menu = null
         when (row.act) {
             Act.TURN -> turn()
+            Act.RUN -> run()
             Act.UNDO -> undo()
             Act.HIT_BY_PITCH -> pitch(Pitch.HIT_BY_PITCH)
             Act.OUT -> out()
@@ -614,16 +646,28 @@ class Mound(
         }
         wake()
         link.sendLatest()
-        // "4m ago" gets older.
+        looked = now()
+        // "4m ago" gets older, and the time left shorter.
         timers["minute"] =
             scope.launch {
                 while (true) {
                     delay(60_000)
-                    redraw()
+                    checkTime()
                 }
             }
         val stale = game.inProgress() && game.changedAt > 0 && now() - game.changedAt > STALE_GAME_MS
         if (stale && prompt == null) ask(Prompt.NEW_GAME) else redraw()
+    }
+
+    /** A time limit that came near, or was reached, is said once. On this watch's clock, so with no signal too. */
+    private fun checkTime() {
+        val was = looked
+        looked = now()
+        val due = timeLeft(link.limits, was, looked)?.due.orEmpty()
+        if (due.isEmpty()) return redraw()
+        wake()
+        haptics.buzz(Haptics.TIME)
+        say(due.first(), due.last())
     }
 
     /** The watch dimmed the screen, or woke it. Dimmed, [tick] asks for news instead. */
@@ -637,7 +681,7 @@ class Mound(
 
     /** About once a minute while dimmed. Returns once it has heard and sent: the watch may sleep then. */
     suspend fun tick() {
-        redraw()
+        checkTime()
         if (dim) link.check()
     }
 

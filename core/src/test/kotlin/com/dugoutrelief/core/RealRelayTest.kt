@@ -74,13 +74,15 @@ class RealRelayTest {
                         total: Int,
                         inning: Int,
                         play: String,
+                        score: String = "0-0",
                     ) = http.call(
                         "POST",
                         "links/$id/messages",
                         token,
                         """{"live":true,"pitcherNo":$no,"inning":$inning,"total":$total,"uniform":"$uniform","limit":85,""" +
                             """"bands":"21:1,36:2","sport":"baseball","arms":"7/85/0/21:1,36:2;4/75/12/21:1",""" +
-                            """"order":"12,7,,4","batsFirst":false,"play":"$play","names":"12=Hank;7=Sam H."}""",
+                            """"order":"12,7,,4","batsFirst":false,"play":"$play","names":"12=Hank;7=Sam H.",""" +
+                            """"score":"$score","noNew":1800000000,"stop":1800000900,"warnAt":"30,15,5"}""",
                     )
 
                     suspend fun heard(): JsonObject {
@@ -107,10 +109,16 @@ class RealRelayTest {
                     link.changed()
                     until("at bat") { link.waiting == 0 }
                     assertEquals("1/0/0/0/0", heard()("play"))
+                    assertEquals("1800000000,1800000900,30,15,5", link.limits)
+                    game.run()
+                    link.changed()
+                    until("a run") { link.waiting == 0 }
+                    assertEquals("1-0", heard()("score"))
 
                     // A pitcher from the phone, then one from the watch.
-                    says(first + 1, "4", 12, 2, "0/0/0/0/1")
+                    says(first + 1, "4", 12, 2, "0/0/0/0/1", "1-2")
                     until("#4") { game.pitcher.name == "#4" && game.inning() == 2 }
+                    assertEquals("1-2", game.score())
                     assertEquals(12, game.play.count)
                     val was = game.play.count
                     val inning = game.lastInning()
@@ -126,7 +134,7 @@ class RealRelayTest {
                     repeat(5) { pitch(Pitch.FOUL) }
                     until("no signal") { link.state == Link.State.OFFLINE }
                     assertEquals(5, link.waiting)
-                    says(first + 2, "7", 0, 2, "0/0/0/0/1")
+                    says(first + 2, "7", 0, 2, "0/0/0/0/1", "1-2")
                     signal = true
                     until("caught up") { link.waiting == 0 && link.state == Link.State.OK }
                     assertEquals(listOf(5, first + 2), listOf(heard().number("count"), heard().number("pitcherNo")))

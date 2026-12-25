@@ -59,7 +59,10 @@ Color is never alone. Words, the ring, and a buzz say it too.
   nothing, so it never undoes a pitch by mistake.
 - **Status:** `Inn 3 · Up to date` above `Undo`. When the sentence needs two
   lines, they take its place, and trouble (`No signal`, `12 waiting`) moves
-  under the count. Trouble always shows.
+  under the count. Trouble always shows. Once someone has scored, `Us 3-5` takes
+  the place of `Up to date`.
+- **Time left:** `of 85 · 22 min` under the count, or only the time where both
+  don't fit. What's waiting to be sent comes first.
 
 ## Touch
 
@@ -92,7 +95,8 @@ ball in play, the In play corner lights up and becomes `Out`, with a bar running
 down. The same corner twice is in play, then out. Any other corner counts the
 next pitch, which means safe, and so does waiting.
 
-Notices (`#7 pitching`, `Inning 2`, `Nothing to undo`) last 2 s.
+Notices (`#7 pitching`, `Inning 2`, `Us 3-5`, `Nothing to undo`) last 2 s. A time
+limit's is `No new inning in 15 min`, or `15 min left` where that doesn't fit.
 
 TalkBack says each notice and prompt as it comes. With it on, notices and `Out?`
 last 10 s, and longer still if the watch's accessibility settings ask for it.
@@ -102,10 +106,13 @@ last 10 s, and longer still if the watch's accessibility settings ask for it.
 The batter's number in `go`, so it isn't read as a pitch count, with who's on
 deck and in the hole. The left half is `Previous`, the right half `Next`, and
 `Take the field` fills the bottom. No ring, and no buzzes. With no signal, that
-takes the place of who's in the hole.
+takes the place of who's in the hole. The score and the time left go under them,
+in `muted`. With large text there's room for two lines: who's in the hole goes
+first, then the score and time if there's no signal.
 
 A batter with no number shows their spot in the order, in `muted`. With no order
-from Dugout Relief, it shows the pitcher's count in `muted` and `We're batting`.
+from Dugout Relief, it shows the pitcher's count in `muted` and `We're batting`,
+or the score and the time left.
 
 ## Menu
 
@@ -116,12 +123,12 @@ The Mound has no room for it.
 
 ## Dimmed
 
-When the watch dims: the count in white outline, with a thin arc, the inning, and
-the time in `muted`. At least 85% of the screen stays black, and nothing comes
-within 6dp of the edge, since the watch shifts a dimmed screen to protect it. On
-screens with few colors when dimmed, all of it is plain white with hard edges. No
-animation, and no corners, because a tap then only wakes the watch. It hears from
-the phone about once a minute.
+When the watch dims: the count in white outline, with a thin arc, the inning,
+and the time in `muted`, with the score and the time left. At least 85% of the
+screen stays black, and nothing comes within 6dp of the edge, since the watch
+shifts a dimmed screen to protect it. On screens with few colors when dimmed,
+all of it is plain white with hard edges. No animation, and no corners, because
+a tap then only wakes the watch. It hears from the phone about once a minute.
 
 So that a pitch isn't lost to waking it, the screen stays on while fielding, for
 a minute after the last pitch or touch.
@@ -148,6 +155,7 @@ watch with that turned off would count a ball without a buzz.
 | In play; hit by pitch; news from the phone | 120 |
 | Undo; take off 1 pitch | 30, 60, 30, 60, 30 |
 | Two pitches from a rest day or the limit (one inning in softball) | 80, 120, 80 |
+| A time limit near or reached | 100, 100, 100, 100, 400 |
 | A rest day reached | 300, 150, 300 |
 | The limit | 500, 200, 500, 200, 500, and once more after 20 s unless touched |
 

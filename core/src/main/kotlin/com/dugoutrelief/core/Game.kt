@@ -47,6 +47,9 @@ data class Play(
     var up: Int = 0,
     /** How far [up] has gone from the leadoff batter; 0, no one has batted. */
     var batted: Int = 0,
+    /** Runs, ours and theirs. */
+    var us: Int = 0,
+    var them: Int = 0,
 )
 
 /** What Dugout Relief says about the pitcher. */
@@ -62,6 +65,65 @@ data class Pitcher(
     /** Counts pitching changes, so the phone and the watch know who's meant. */
     var number: Int = 0,
 )
+
+/**
+ * [show]: what the screen says of a time limit. [due]: what came near or was
+ * reached since the last look, and in fewer words for a small watch.
+ */
+data class TimeLeft(
+    val show: String,
+    val due: List<String>,
+)
+
+/**
+ * Time left, from Dugout Relief's [limits]: "1800000000,1800000900,30,15,5" is
+ * no new inning after, the hard stop (seconds since 1970, "" for none; the stop
+ * is always the later), and the minutes to warn at. Only the next limit counts.
+ * [was] and [now] are in ms. null without limits. The same rules as Dugout
+ * Relief's gameClock.ts.
+ */
+fun timeLeft(
+    limits: String,
+    was: Long,
+    now: Long,
+): TimeLeft? {
+    if (limits.isEmpty()) return null
+    val a = limits.split(",")
+    val stop = a[1].toLongOrNull()?.times(1000)
+    var at = a[0].toLongOrNull()?.times(1000)
+    var words = "No new inning"
+    var past = 0L
+    var due = emptyList<String>()
+    if (stop != null && (at == null || now >= at)) {
+        if (at != null && at > was) due = listOf(words)
+        past = at ?: 0
+        at = stop
+        words = "Hard stop"
+    }
+    if (at == null) return null
+    val on = at > now
+    val left = "${ceil((at - now) / 60_000.0).toInt()} min"
+    val all =
+        when {
+            on -> listOf("$words in $left", "$left left")
+            stop != null -> listOf("Time's up")
+            else -> listOf(words)
+        }
+    for (min in listOf(0) + a.drop(2).mapNotNull(String::toIntOrNull)) {
+        val t = at - min * 60_000L
+        if (t > was && t <= now && t > past) due = all
+    }
+    return TimeLeft(
+        if (!on) {
+            all.first()
+        } else if (at == stop) {
+            "Stop $left"
+        } else {
+            left
+        },
+        due,
+    )
+}
 
 /**
  * The game as the watch keeps it: the current pitcher's count, the batter at
@@ -205,6 +267,26 @@ class Game(
         return if (play.outs >= 3) Event.THREE_OUTS else Event.NONE
     }
 
+    /** A run for whoever is at bat. */
+    fun run() {
+        pushUndo()
+        if (play.batting) play.us = min(play.us + 1, RUNS_MAX) else play.them = min(play.them + 1, RUNS_MAX)
+        write(true)
+    }
+
+    /** The runs, ours first: "3-5". */
+    fun score() = "${play.us}-${play.them}"
+
+    /** Dugout Relief's runs, as [score] writes them. */
+    fun adoptScore(text: String) {
+        if (text == score()) return
+        val a = text.split("-").map(String::toInt)
+        play.us = a[0]
+        play.them = a[1]
+        dropHistory()
+        write(true)
+    }
+
     /** A pitch counted by mistake; false at 0. */
     fun minusOne(): Boolean {
         if (play.count == 0) return false
@@ -334,8 +416,8 @@ class Game(
         val was = before
         if (was == null || undoStack.isNotEmpty()) return false
         before = null
-        // Our batters went on meanwhile.
-        play = was.play.copy(up = play.up, batted = play.batted)
+        // Our batters went on meanwhile, and runs may have scored.
+        play = was.play.copy(up = play.up, batted = play.batted, us = play.us, them = play.them)
         undoStack = was.undoStack
         bringIn(was.pitcher.name, was.pitcher.limit, was.pitcher.bandsRaw)
         return true
@@ -362,8 +444,12 @@ class Game(
         if (clearLimits) setPitcher("", 0, "", Sport.BASEBALL, persist = false)
     }
 
+    /**
+     * Not linked ([clearLimits]), the count of pitchers starts over: the first
+     * is no "New pitcher". Linked, Dugout Relief must see a number it hasn't.
+     */
     fun newGame(clearLimits: Boolean) {
-        clear(pitcher.number + 1, clearLimits)
+        clear(if (clearLimits) 0 else pitcher.number + 1, clearLimits)
         write(true)
     }
 
@@ -594,6 +680,7 @@ class Game(
         const val KEY = "game"
         const val NAME_LEN = 15 // characters
         const val COUNT_MAX = 999
+        const val RUNS_MAX = 99 // the relay takes two digits
         const val UNDO_MAX = 12
         const val NO_ONE = 99
         val json =

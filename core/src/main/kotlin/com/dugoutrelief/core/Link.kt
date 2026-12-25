@@ -31,9 +31,9 @@ import kotlin.math.min
  * to a new pitcher; the higher number wins. A pick made here goes in every
  * message until Dugout Relief has it; if both changed at once, its own stands.
  *
- * Our side, the inning, the batter's count, outs and who's up go both ways
- * too. Dugout Relief's are taken once it has all of ours; set aside, they
- * aren't heard, and it says them again.
+ * Our side, the inning, the batter's count, outs, who's up and the score go
+ * both ways too. Dugout Relief's are taken once it has all of ours; set aside,
+ * they aren't heard, and it says them again.
  *
  * Everything here and in [Game] runs on [scope]'s one thread: the rules above
  * hold only because nothing changes between two waits.
@@ -100,6 +100,8 @@ class Link(
          * "@0" is such a pitcher.
          */
         var names: String = "",
+        /** The game's time limits, as [timeLeft] reads them; "" without any. */
+        var limits: String = "",
     )
 
     @Serializable
@@ -120,6 +122,7 @@ class Link(
         val heard: Int,
         val play: String,
         val inning: Int,
+        val score: String,
         val changes: String = "", // left out when empty
     )
 
@@ -158,6 +161,10 @@ class Link(
         val batsFirst: Boolean = false,
         val play: String = "",
         val names: String = "",
+        val score: String = "",
+        val noNew: Long? = null,
+        val stop: Long? = null,
+        val warnAt: String = "",
     )
 
     private var kept = load()
@@ -177,6 +184,7 @@ class Link(
 
     val code get() = kept.code
     val arms get() = kept.arms
+    val limits get() = kept.limits
     val appCount get() = kept.appCount
     val appTime get() = kept.appTime
 
@@ -271,6 +279,7 @@ class Link(
                 heard = kept.applied,
                 play = game.atBat(),
                 inning = game.inning(),
+                score = game.score(),
                 changes = kept.changes,
             )
         inFlight = true
@@ -326,6 +335,8 @@ class Link(
         var news = News.NONE
         live = b.live
         kept.names = if (live) b.names else ""
+        kept.limits =
+            if (live && (b.noNew != null || b.stop != null)) "${b.noNew ?: ""},${b.stop ?: ""},${b.warnAt}" else ""
         val mine = game.pitcher.number
         val theirs = b.pitcherNo ?: mine
         val sport = if (b.sport == "softball") Sport.SOFTBALL else Sport.BASEBALL
@@ -393,6 +404,7 @@ class Link(
             kept.pageInning = b.inning
             inningChanged = game.play.inning != inning
         }
+        if (b.score.isNotEmpty() && theirs >= mine && settled) game.adoptScore(b.score) // seen, not said
         // Softball innings follow the page, once we're in the inning they're for.
         if (softball && total != null && theirs >= mine && (total != kept.pageSoftball || inningChanged)) {
             kept.pageSoftball = total
@@ -534,6 +546,7 @@ class Link(
         kept.arms = ""
         kept.changes = ""
         kept.names = ""
+        kept.limits = ""
     }
 
     /**

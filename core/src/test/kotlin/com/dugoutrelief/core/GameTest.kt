@@ -19,6 +19,94 @@ class GameTest {
     private fun now() = game.atBat() to game.inning()
 
     @Test
+    fun `runs for whoever is at bat, undone, kept through a pick, and from Dugout Relief`() {
+        game.newGame(true)
+        assertEquals("0-0", game.score())
+        game.run()
+        assertEquals("in the field: theirs", "0-1", game.score())
+        game.pitch(Pitch.BALL)
+        game.endFielding()
+        game.run()
+        assertEquals("at bat: ours", "1-1", game.score())
+        game.undo()
+        assertEquals("0-1", game.score())
+
+        // A run since a pick stays when the pick is taken back.
+        game.pickPitcher("7/85/0/21:1,36:2")
+        game.adoptScore("0-1") // our own, back again: the pick can still be taken back
+        assertTrue(game.takeBackPick())
+        assertEquals("0-1", game.score())
+        restart()
+        assertEquals("0-1", game.score())
+
+        // Dugout Relief's: ours from before can't be undone back over it.
+        game.run()
+        game.adoptScore("12-10")
+        assertEquals("12-10", game.score())
+        assertFalse(game.undo())
+        game.adoptScore("99-10")
+        game.takeField()
+        game.endFielding()
+        game.run()
+        assertEquals("two digits, as the relay takes", "99-10", game.score())
+        game.newGame(true)
+        assertEquals("0-0", game.score())
+    }
+
+    @Test
+    fun `a game saved before there was a score still opens`() {
+        game.newGame(true)
+        repeat(3) { game.pitch(Pitch.BALL) }
+        store["game"] = store["game"]!!.replace(Regex(",\"us\":0,\"them\":0"), "")
+        assertFalse("them" in store["game"]!!)
+        restart()
+        assertEquals(3 to "0-0", game.play.count to game.score())
+    }
+
+    // The same cases as Pebble's, and as Dugout Relief's scripts/check-game-clock.mjs.
+    @Test
+    fun `one time limit at a time, each warning once`() {
+        val start = 1_800_000_000L
+
+        fun at(min: Int) = (start + min * 60) * 1000
+
+        fun limits(
+            noNew: Int?,
+            stop: Int?,
+            vararg warn: Int,
+        ) = "${noNew?.let { start + it * 60 } ?: ""},${stop?.let { start + it * 60 } ?: ""},${warn.joinToString(",")}"
+
+        fun said(l: String) = (1..130).mapNotNull { m -> timeLeft(l, at(m - 1), at(m))?.due?.firstOrNull()?.let { "$m: $it" } }
+        val both = limits(105, 120, 30, 15, 5)
+        assertEquals(
+            listOf(
+                "75: No new inning in 30 min",
+                "90: No new inning in 15 min",
+                "100: No new inning in 5 min",
+                "105: No new inning",
+                "115: Hard stop in 5 min",
+                "120: Time's up",
+            ),
+            said(both),
+        )
+        assertEquals(listOf("50: Hard stop in 10 min", "60: Time's up"), said(limits(null, 60, 10)))
+        assertEquals("no warnings ticked", listOf("20: No new inning"), said(limits(20, null)))
+        assertEquals(emptyList<String>(), said(""))
+        assertEquals("two missed: said as of now", "No new inning in 12 min", timeLeft(both, at(70), at(93))?.due?.first())
+        assertEquals("No new inning", timeLeft(both, at(70), at(107))?.due?.first())
+
+        fun shows(
+            l: String,
+            m: Int,
+        ) = timeLeft(l, at(m), at(m))?.show
+        assertEquals("105 min", shows(both, 0))
+        assertEquals("Stop 15 min", shows(both, 105))
+        assertEquals("Time's up", shows(both, 121))
+        assertEquals("No new inning", shows(limits(1, null), 9))
+        assertEquals(null, shows("", 0))
+    }
+
+    @Test
     fun `our half, who's up through innings, undo and a new order`() {
         game.newGame(true)
         game.setOrder("12,7,,4")

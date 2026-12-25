@@ -23,6 +23,7 @@ This one links to dugoutrelief.com, so use a team you don't mind testing with.
 | --- | --- |
 | 40 pitches without looking, called out by someone else | 38 or more land on the right corner. If not, change to three bands. |
 | Each vibration, eyes shut: Ball, Strike, Foul, In play | You can name each one, and tell the limit from all of them |
+| Set a time limit in Dugout Relief, then let the screen dim before a warning is due | It buzzes within a minute of the time, and you can tell it from the arm-care ones |
 | Read the count in full sun, at arm's length | Half a second is enough |
 | Wet fingers, then a batting glove | Pitches count, and none count twice |
 | A sleeve and a crossed arm for 10 minutes | No pitch counts |

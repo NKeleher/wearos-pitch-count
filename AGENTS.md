@@ -13,7 +13,7 @@ Keep them in line with the code when you change something on purpose.
 
 ## Where the behavior comes from
 
-[`pebble-pitch-count`](https://github.com/NKeleher/pebble-pitch-count) 1.4.0 is
+[`pebble-pitch-count`](https://github.com/NKeleher/pebble-pitch-count) 1.5.0 is
 the reference. The rules and the link must behave the same on both watches,
 because the phone can't tell which one it's talking to. The screen need not.
 
