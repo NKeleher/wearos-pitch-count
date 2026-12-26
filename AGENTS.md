@@ -86,8 +86,9 @@ just test          # rules, link, and what the screen says, seconds
 just test-app      # touch and the app itself, on the JVM
 just test-relay    # the link against Dugout Relief running on localhost:8000
 just shots         # every preview as a PNG in build/shots, no emulator
-just run small     # start the emulator if needed, install, and open the app
-just run small http://10.0.2.2:8000  # the same, with Dugout Relief on this computer
+just dev small     # start the emulator if needed, install, and open the app
+just dev small http://10.0.2.2:8000  # the same, with Dugout Relief on this computer
+just logs small    # follow its log
 just screen small  # save its screen to build/small.png
 just stop small
 ```
