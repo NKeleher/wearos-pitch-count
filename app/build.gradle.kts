@@ -38,7 +38,7 @@ android {
             signingConfig = signingConfigs.findByName("upload")
         }
         debug {
-            // Only a debug build can talk to a local Dugout Relief: `just run small http://10.0.2.2:8000`.
+            // Only a debug build can talk to a local Dugout Relief: `just dev small http://10.0.2.2:8000`.
             providers.gradleProperty("relay").orNull?.let { buildConfigField("String", "RELAY", "\"$it/api/v1/watch/\"") }
         }
     }

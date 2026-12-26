@@ -8,34 +8,29 @@ Count baseball pitches and softball innings on a Wear OS watch, linked to
 
 ## Build it
 
-You need Java 21, [just](https://just.systems), and the
-[Android CLI](https://developer.android.com/tools/agents/android-cli). Then:
+You need [just](https://just.systems) and [Homebrew](https://brew.sh). Then:
 
 ```bash
-android sdk install platforms/android-37.2
-android sdk install build-tools/37.0.0
-android sdk install platform-tools
-just check
+just pre-install   # once: Java 21 and the Android CLI
+just install       # Android SDK packages, with the emulator (several GB)
+just dev           # build, and open the app on a small emulator
+just dev large     # the same on a large one
+just logs          # follow the app's log (or: just logs large)
+just stop          # stop the emulator (or: just stop large)
+just check         # everything CI runs
 ```
 
 `just check` runs the tests, lint, and build, and saves a picture of every
-screen in `build/shots`. `just` lists the other commands.
+screen in `build/shots`. To build without an emulator, `just install-sdk` is
+enough. `just` lists the other commands.
 
+Without Homebrew, install Java 21 and the
+[Android CLI](https://developer.android.com/tools/agents/android-cli) yourself.
 If Java or the Android SDK isn't where the `Justfile` expects, set `JAVA_HOME`
 and `ANDROID_HOME`.
 
-## Emulators
-
-```bash
-android sdk install emulator
-android sdk install cmdline-tools/latest
-android sdk install system-images/android-36/android-wear-signed/x86_64
-just run small   # or large
-just screen small
-```
-
-They run with no window. On Linux, your user needs access to `/dev/kvm`, usually
-by joining the `kvm` group.
+The emulators run with no window: `just screen` saves a picture. On Linux, your
+user needs access to `/dev/kvm`, usually by joining the `kvm` group.
 
 ## Working on it
 

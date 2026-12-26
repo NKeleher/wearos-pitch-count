@@ -11,6 +11,19 @@ image := "system-images;android-36;android-wear-signed;x86_64"
 default:
     @just --list
 
+# Install the tools this repo needs: Java 21 and the Android CLI
+pre-install:
+    brew install openjdk@21
+    curl -fsSL "https://dl.google.com/android/cli/latest/{{ if os() == "macos" { "darwin" } else { "linux" } }}_{{ if arch() == "aarch64" { "arm64" } else { "x86_64" } }}/install.sh" | bash
+
+# Install the Android SDK packages, with the emulator (several GB)
+install: install-sdk
+    android --no-metrics --sdk="$ANDROID_HOME" sdk install platform-tools emulator cmdline-tools/latest {{ replace(image, ";", "/") }}
+
+# Only what a build needs, as CI does
+install-sdk:
+    android --no-metrics --sdk="$ANDROID_HOME" sdk install platforms/android-37.2 build-tools/37.0.0
+
 # Rules and link tests: seconds, no Android
 test:
     ./gradlew :core:test
@@ -38,6 +51,10 @@ shots:
     android --no-metrics preview render app --output=build/shots \
         $(android --no-metrics preview list app --format=json | grep -oP '"methodFqn": "\K[^"]+' | sort -u | sed 's/^/--fqn=/')
 
+# The debug app
+build:
+    ./gradlew :app:assembleDebug
+
 # Everything CI runs
 check:
     ./gradlew ktlintCheck :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
@@ -51,7 +68,7 @@ bundle:
 emu size="small":
     #!/usr/bin/env bash
     set -euo pipefail
-    if ! test -w /dev/kvm; then echo "No access to /dev/kvm: see README, Emulators" >&2; exit 1; fi
+    if ! test -w /dev/kvm; then echo "No access to /dev/kvm: see README, Build it" >&2; exit 1; fi
     name=wear_{{ size }}
     if ! "$ANDROID_HOME/emulator/emulator" -list-avds | grep -qx "$name"; then
         echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "$name" -d wearos_{{ size }}_round -k "{{ image }}"
@@ -66,11 +83,17 @@ emu size="small":
     timeout 180 bash -c "until [ \"\$(adb -s $serial shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 2; done"
     echo "$serial is up"
 
-# Build, install and open the app on that emulator. With a local Dugout Relief: just run small http://10.0.2.2:8000
-run size="small" relay="": (emu size)
+# Build, install and open the app on that emulator. With a local Dugout Relief: just dev small http://10.0.2.2:8000
+dev size="small" relay="": (emu size)
     ./gradlew :app:assembleDebug {{ if relay == "" { "" } else { "-Prelay=" + relay } }}
     adb -s "$(just _serial {{ size }})" install -r app/build/outputs/apk/debug/app-debug.apk
     adb -s "$(just _serial {{ size }})" shell am start -W -n {{ app }}/.MainActivity
+
+alias run := dev
+
+# Follow the app's log on that emulator
+logs size="small":
+    adb -s "$(just _serial {{ size }})" logcat --pid="$(adb -s "$(just _serial {{ size }})" shell pidof {{ app }})"
 
 # Save that emulator's screen as build/<size>.png
 screen size="small":
